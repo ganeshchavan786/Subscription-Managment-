@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Subscription SaaS - Home</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📦 Subscription SaaS</h1>
+            <nav>
+                <a href="/">Home</a>
+                {% if is_logged_in %}
+                    <a href="/customers">Customers</a>
+                    <a href="/products">Products</a>
+                    <a href="/subscriptions">Subscriptions</a>
+                    <a href="/reports">Reports</a>
+                    {% if user_role == 'admin' %}
+                        <a href="/admin">Admin</a>
+                        <a href="/users">Users</a>
+                    {% endif %}
+                {% endif %}
+                <span id="authNav">
+                    {% if is_logged_in %}
+                        <div class="notification-icon">
+                            🔔
+                            <span class="notification-badge"></span>
+                        </div>
+                        <div class="user-menu">
+                            <button class="user-menu-button" type="button">
+                                <div class="user-avatar">
+                                    {% if user and user.full_name %}
+                                        {{ user.full_name[0].upper() }}{% if ' ' in user.full_name %}{{ user.full_name.split(' ')[-1][0].upper() }}{% endif %}
+                                    {% else %}
+                                        U
+                                    {% endif %}
+                                </div>
+                            </button>
+                            <div class="user-dropdown">
+                                <a href="/profile" class="user-dropdown-item">Your profile</a>
+                                {% if user_role == 'admin' %}
+                                    <a href="/admin" class="user-dropdown-item">Settings</a>
+                                    <a href="/admin" class="user-dropdown-item">Admin</a>
+                                {% endif %}
+                                <a href="#" onclick="logout(); return false;" class="user-dropdown-item signout">Sign out</a>
+                            </div>
+                        </div>
+                    {% else %}
+                        <a href="/login">Login</a>
+                        <a href="/register">Register</a>
+                    {% endif %}
+                </span>
+            </nav>
+        </header>
+        <main>
+            <div class="page-header">
+                <h2>Welcome to Subscription Management System</h2>
+            </div>
+            {% if is_logged_in %}
+                <div style="text-align: center; padding: 30px 0;">
+                    <h3 style="color: #667eea; margin-bottom: 20px; font-size: 16px; font-weight: 600;">Manage Your Customers, Products & Subscriptions</h3>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 25px;">
+                        <div style="background: #f8f9fa; padding: 20px; border-radius: 6px;">
+                            <h4 style="color: #333; margin-bottom: 8px; font-size: 15px; font-weight: 600;">👥 Customers</h4>
+                            <p style="color: #6c757d; margin-bottom: 15px; font-size: 13px;">Manage your customer database</p>
+                            <a href="/customers" class="btn btn-primary">Manage Customers</a>
+                        </div>
+                        <div style="background: #f8f9fa; padding: 20px; border-radius: 6px;">
+                            <h4 style="color: #333; margin-bottom: 8px; font-size: 15px; font-weight: 600;">📦 Products</h4>
+                            <p style="color: #6c757d; margin-bottom: 15px; font-size: 13px;">Create and manage products</p>
+                            <a href="/products" class="btn btn-primary">Manage Products</a>
+                        </div>
+                        <div style="background: #f8f9fa; padding: 20px; border-radius: 6px;">
+                            <h4 style="color: #333; margin-bottom: 8px; font-size: 15px; font-weight: 600;">🔄 Subscriptions</h4>
+                            <p style="color: #6c757d; margin-bottom: 15px; font-size: 13px;">Track customer subscriptions</p>
+                            <a href="/subscriptions" class="btn btn-primary">Manage Subscriptions</a>
+                        </div>
+                        <div style="background: #f8f9fa; padding: 20px; border-radius: 6px;">
+                            <h4 style="color: #333; margin-bottom: 8px; font-size: 15px; font-weight: 600;">📊 Reports</h4>
+                            <p style="color: #6c757d; margin-bottom: 15px; font-size: 13px;">View subscription reports</p>
+                            <a href="/reports" class="btn btn-primary">View Reports</a>
+                        </div>
+                    </div>
+                </div>
+            {% else %}
+                <div style="text-align: center; padding: 50px 20px;">
+                    <h3 style="color: #667eea; margin-bottom: 20px; font-size: 18px; font-weight: 600;">Get Started with Subscription Management</h3>
+                    <p style="color: #6c757d; margin-bottom: 30px; font-size: 14px; max-width: 600px; margin-left: auto; margin-right: auto;">
+                        Manage your customers, products, and subscriptions all in one place. 
+                        Create an account or login to access the dashboard.
+                    </p>
+                    <div style="display: flex; gap: 15px; justify-content: center; flex-wrap: wrap;">
+                        <a href="/register" class="btn btn-primary" style="padding: 12px 30px; font-size: 14px;">Create Account</a>
+                        <a href="/login" class="btn btn-secondary" style="padding: 12px 30px; font-size: 14px;">Login</a>
+                    </div>
+                </div>
+            {% endif %}
+        </main>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+    <script src="/static/js/auth.js"></script>
+    <script>
+        // Set user info for JavaScript
+        window.isLoggedIn = function() {
+            return {{ 'true' if is_logged_in else 'false' }};
+        };
+        window.userRole = {% if user_role %}"{{ user_role }}"{% else %}null{% endif %};
+        
+        // Update navigation on load
+        document.addEventListener('DOMContentLoaded', function() {
+            if (typeof updateNavigation === 'function') {
+                updateNavigation();
+            }
+        });
+    </script>
+</body>
+</html>
+

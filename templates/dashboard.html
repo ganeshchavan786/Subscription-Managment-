@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Subscription SaaS</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .dashboard-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s;
+        }
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+        .stat-card h3 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            opacity: 0.9;
+            font-weight: 500;
+        }
+        .stat-card .value {
+            font-size: 32px;
+            font-weight: bold;
+            margin: 0;
+        }
+        .stat-card.blue {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+        .stat-card.green {
+            background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+        }
+        .stat-card.orange {
+            background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+        }
+        .stat-card.purple {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .quick-actions {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 25px;
+        }
+        .action-card {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+        .action-card:hover {
+            border-color: #667eea;
+            background: #fff;
+            transform: translateY(-3px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        .action-card h4 {
+            color: #333;
+            margin: 0 0 8px 0;
+            font-size: 15px;
+            font-weight: 600;
+        }
+        .action-card p {
+            color: #6c757d;
+            margin: 0 0 15px 0;
+            font-size: 13px;
+        }
+        .recent-activity {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 25px;
+        }
+        .recent-activity h3 {
+            margin: 0 0 15px 0;
+            font-size: 16px;
+            color: #333;
+        }
+        .activity-item {
+            padding: 12px;
+            background: white;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            border-left: 3px solid #667eea;
+        }
+        .activity-item:last-child {
+            margin-bottom: 0;
+        }
+        .activity-item p {
+            margin: 0;
+            font-size: 13px;
+            color: #495057;
+        }
+        .activity-item .time {
+            font-size: 11px;
+            color: #6c757d;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        {% include 'partials/navbar.html' %}
+        <main>
+            <div class="page-header">
+                <h2>📊 Dashboard</h2>
+                <div>
+                    <span style="color: #6c757d; font-size: 13px;">Welcome back, {% if user and user.full_name %}{{ user.full_name }}{% else %}User{% endif %}!</span>
+                </div>
+            </div>
+            
+            <div id="alert" class="alert"></div>
+            
+            <!-- Statistics Cards -->
+            <div class="dashboard-stats">
+                <div class="stat-card purple">
+                    <h3>👥 Total Customers</h3>
+                    <p class="value" id="totalCustomers">-</p>
+                </div>
+                <div class="stat-card blue">
+                    <h3>📦 Total Products</h3>
+                    <p class="value" id="totalProducts">-</p>
+                </div>
+                <div class="stat-card orange">
+                    <h3>🔄 Active Subscriptions</h3>
+                    <p class="value" id="activeSubscriptions">-</p>
+                </div>
+                <div class="stat-card green">
+                    <h3>💰 Total Revenue</h3>
+                    <p class="value" id="totalRevenue">₹0</p>
+                </div>
+            </div>
+            
+            <!-- Quick Actions -->
+            <div class="quick-actions">
+                <div class="action-card">
+                    <h4>👥 Customers</h4>
+                    <p>Manage your customer database</p>
+                    <a href="/customers" class="btn btn-primary">Manage Customers</a>
+                </div>
+                <div class="action-card">
+                    <h4>📦 Products</h4>
+                    <p>Create and manage products</p>
+                    <a href="/products" class="btn btn-primary">Manage Products</a>
+                </div>
+                <div class="action-card">
+                    <h4>🔄 Subscriptions</h4>
+                    <p>Track customer subscriptions</p>
+                    <a href="/subscriptions" class="btn btn-primary">Manage Subscriptions</a>
+                </div>
+                <div class="action-card">
+                    <h4>📊 Reports</h4>
+                    <p>View subscription reports</p>
+                    <a href="/reports" class="btn btn-success">View Reports</a>
+                </div>
+            </div>
+            
+            <!-- Recent Activity -->
+            <div class="recent-activity">
+                <h3>📈 Quick Overview</h3>
+                <div id="activityList">
+                    <div class="activity-item">
+                        <p><strong>System Status:</strong> <span id="systemStatus">Loading...</span></p>
+                    </div>
+                    <div class="activity-item">
+                        <p><strong>Total Subscriptions:</strong> <span id="totalSubs">-</span></p>
+                    </div>
+                    <div class="activity-item">
+                        <p><strong>Cancelled Subscriptions:</strong> <span id="cancelledSubs">-</span></p>
+                    </div>
+                    <div class="activity-item">
+                        <p><strong>Expired Subscriptions:</strong> <span id="expiredSubs">-</span></p>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+    <script src="/static/js/auth.js"></script>
+    <script src="/static/js/dashboard.js"></script>
+    <script>
+        // Set user info for JavaScript
+        window.isLoggedIn = function() { return true; };
+        window.userRole = {% if user_role %}"{{ user_role }}"{% else %}null{% endif %};
+    </script>
+</body>
+</html>
+

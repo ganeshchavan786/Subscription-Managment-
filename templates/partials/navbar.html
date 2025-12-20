@@ -1,0 +1,56 @@
+<header>
+    <h1>📦 Subscription SaaS</h1>
+    <nav>
+        <a href="/">Home</a>
+        {% if is_logged_in or user %}
+            <a href="/dashboard">Dashboard</a>
+            {# Admin and Staff can see Customers, Products, Subscriptions #}
+            {% if user_role == 'admin' or user_role == 'staff' %}
+                <a href="/customers">Customers</a>
+                <a href="/products">Products</a>
+                <a href="/subscriptions">Subscriptions</a>
+                <a href="/reports">Reports</a>
+                <a href="/advanced-reports">Advanced Reports</a>
+                <a href="/expiry-report">Expiry Report</a>
+            {% endif %}
+            {# Customer can only see their subscriptions #}
+            {% if user_role == 'customer' %}
+                <a href="/subscriptions">My Subscriptions</a>
+            {% endif %}
+            {# Admin only features - Now in Admin page tabs #}
+        {% endif %}
+        <span id="authNav">
+            {% if is_logged_in or user %}
+                <div class="notification-icon">
+                    🔔
+                    <span class="notification-badge"></span>
+                </div>
+                <div class="user-menu">
+                    <button class="user-menu-button" type="button" onclick="toggleUserDropdown(event)">
+                        <div class="user-avatar">
+                            {% if user and user.full_name %}
+                                {{ user.full_name[0].upper() }}{% if ' ' in user.full_name %}{{ user.full_name.split(' ')[-1][0].upper() }}{% endif %}
+                            {% else %}
+                                U
+                            {% endif %}
+                        </div>
+                    </button>
+                    <div class="user-dropdown" id="userDropdown">
+                        <a href="/profile" class="user-dropdown-item">Your profile</a>
+                        {% if user_role == 'admin' %}
+                            <a href="/admin" class="user-dropdown-item">Admin Dashboard</a>
+                            <a href="/users" class="user-dropdown-item">Users Management</a>
+                            <a href="/permissions" class="user-dropdown-item">Role Permissions</a>
+                            <a href="/admin" class="user-dropdown-item">Settings</a>
+                        {% endif %}
+                        <a href="#" onclick="logout(); return false;" class="user-dropdown-item signout">Sign out</a>
+                    </div>
+                </div>
+            {% else %}
+                <a href="/login">Login</a>
+                <a href="/register">Register</a>
+            {% endif %}
+        </span>
+    </nav>
+</header>
+

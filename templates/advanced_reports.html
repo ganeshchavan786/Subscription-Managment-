@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Reports - Subscription SaaS</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .reports-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .reports-tabs {
+            display: flex;
+            gap: 5px;
+            border-bottom: 2px solid #e9ecef;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            overflow-x: auto;
+        }
+        
+        .report-tab {
+            padding: 10px 20px;
+            background: #f8f9fa;
+            border: none;
+            border-bottom: 3px solid transparent;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            color: #495057;
+            transition: all 0.3s;
+            white-space: nowrap;
+        }
+        
+        .report-tab:hover {
+            background: #e9ecef;
+            color: #667eea;
+        }
+        
+        .report-tab.active {
+            background: white;
+            color: #667eea;
+            border-bottom-color: #667eea;
+            font-weight: 600;
+        }
+        
+        .report-content {
+            display: none;
+        }
+        
+        .report-content.active {
+            display: block;
+        }
+        
+        .date-filter {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: end;
+        }
+        
+        .date-filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        .date-filter-group label {
+            font-size: 12px;
+            font-weight: 500;
+            color: #495057;
+        }
+        
+        .date-filter-group input {
+            padding: 8px 12px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+        
+        .metric-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+        
+        .metric-card h3 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            opacity: 0.9;
+            font-weight: 500;
+        }
+        
+        .metric-card .value {
+            font-size: 32px;
+            font-weight: bold;
+            margin: 0;
+        }
+        
+        .metric-card .sub-value {
+            font-size: 13px;
+            opacity: 0.8;
+            margin-top: 5px;
+        }
+        
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .report-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            font-size: 13px;
+            margin-top: 15px;
+        }
+        
+        .report-table th,
+        .report-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        .report-table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #495057;
+            font-size: 12px;
+            text-transform: uppercase;
+        }
+        
+        .report-table tr:hover {
+            background: #f8f9fa;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #6c757d;
+            font-size: 14px;
+        }
+        
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+        }
+        
+        .info-box {
+            background: #d1ecf1;
+            border-left: 4px solid #17a2b8;
+            padding: 12px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            font-size: 13px;
+        }
+        
+        .export-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        {% include 'partials/navbar.html' %}
+        <main>
+            <div class="page-header">
+                <h2>📊 Advanced Reports</h2>
+                <div class="export-buttons">
+                    <button class="btn btn-secondary" onclick="exportToCSV()">Export CSV</button>
+                    <button class="btn btn-secondary" onclick="refreshAllReports()">Refresh All</button>
+                </div>
+            </div>
+            
+            <div id="alert" class="alert"></div>
+            
+            <div class="reports-container">
+                <!-- Date Filters -->
+                <div class="date-filter">
+                    <div class="date-filter-group">
+                        <label>Start Date</label>
+                        <input type="date" id="startDate" onchange="updateDateFilters()">
+                    </div>
+                    <div class="date-filter-group">
+                        <label>End Date</label>
+                        <input type="date" id="endDate" onchange="updateDateFilters()">
+                    </div>
+                    <div class="date-filter-group">
+                        <label>&nbsp;</label>
+                        <button class="btn btn-primary" onclick="applyDateFilters()">Apply Filters</button>
+                    </div>
+                    <div class="date-filter-group">
+                        <label>&nbsp;</label>
+                        <button class="btn btn-secondary" onclick="resetDateFilters()">Reset</button>
+                    </div>
+                </div>
+                
+                <!-- Report Tabs -->
+                <div class="reports-tabs">
+                    <button class="report-tab active" onclick="showReportTab('financial')">💰 Financial Reports</button>
+                    <button class="report-tab" onclick="showReportTab('retention')">👥 Customer Retention</button>
+                    <button class="report-tab" onclick="showReportTab('billing')">💳 Billing & Payment</button>
+                    <button class="report-tab" onclick="showReportTab('growth')">📈 Growth & Acquisition</button>
+                    <button class="report-tab" onclick="showReportTab('usage')">📊 Usage Reports</button>
+                </div>
+                
+                <!-- Financial Reports -->
+                <div id="financial" class="report-content active">
+                    <h3 style="margin-bottom: 15px; font-size: 16px;">💰 Financial Reports</h3>
+                    
+                    <div class="metric-grid">
+                        <div class="metric-card">
+                            <h3>Monthly Recurring Revenue (MRR)</h3>
+                            <p class="value" id="mrrValue">-</p>
+                            <p class="sub-value" id="mrrSubValue">Loading...</p>
+                        </div>
+                        <div class="metric-card" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
+                            <h3>Annual Recurring Revenue (ARR)</h3>
+                            <p class="value" id="arrValue">-</p>
+                            <p class="sub-value" id="arrSubValue">Loading...</p>
+                        </div>
+                        <div class="metric-card" style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);">
+                            <h3>Net Revenue Retention (NRR)</h3>
+                            <p class="value" id="nrrValue">-</p>
+                            <p class="sub-value" id="nrrSubValue">Loading...</p>
+                        </div>
+                    </div>
+                    
+                    <div id="financialDetails"></div>
+                </div>
+                
+                <!-- Customer Retention Reports -->
+                <div id="retention" class="report-content">
+                    <h3 style="margin-bottom: 15px; font-size: 16px;">👥 Customer Retention Reports</h3>
+                    
+                    <div class="metric-grid">
+                        <div class="metric-card">
+                            <h3>Churn Rate</h3>
+                            <p class="value" id="churnRateValue">-</p>
+                            <p class="sub-value" id="churnRateSubValue">Loading...</p>
+                        </div>
+                        <div class="metric-card" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
+                            <h3>Retention Rate</h3>
+                            <p class="value" id="retentionRateValue">-</p>
+                            <p class="sub-value" id="retentionRateSubValue">Loading...</p>
+                        </div>
+                        <div class="metric-card" style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);">
+                            <h3>Customer Lifetime Value (CLV)</h3>
+                            <p class="value" id="clvValue">-</p>
+                            <p class="sub-value" id="clvSubValue">Loading...</p>
+                        </div>
+                    </div>
+                    
+                    <div id="retentionDetails"></div>
+                </div>
+                
+                <!-- Billing & Payment Reports -->
+                <div id="billing" class="report-content">
+                    <h3 style="margin-bottom: 15px; font-size: 16px;">💳 Billing & Payment Reports</h3>
+                    
+                    <div style="display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
+                        <button class="btn btn-primary" onclick="loadRenewalReport(30)">Next 30 Days</button>
+                        <button class="btn btn-primary" onclick="loadRenewalReport(60)">Next 60 Days</button>
+                    </div>
+                    
+                    <!-- Financial Year Filter for Expiry Report -->
+                    <div style="background: #f8f9fa; padding: 15px; border-radius: 6px; margin-bottom: 15px;">
+                        <h4 style="margin-top: 0; font-size: 14px; margin-bottom: 10px;">📅 Expiry Report Filter (Financial Year)</h4>
+                        <div style="display: flex; gap: 10px; align-items: end; flex-wrap: wrap;">
+                            <div class="date-filter-group">
+                                <label>Financial Year</label>
+                                <select id="financialYear" style="padding: 8px 12px; border: 1px solid #ced4da; border-radius: 4px; font-size: 13px; min-width: 150px;">
+                                    <option value="">Select Financial Year</option>
+                                    <option value="current">Current FY</option>
+                                </select>
+                            </div>
+                            <button class="btn btn-primary" onclick="loadExpiryReport()">Load Expiry Report</button>
+                            <button class="btn btn-secondary" onclick="loadExpiryReportByDate()">Load by Date Range</button>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-grid">
+                        <div class="metric-card">
+                            <h3>Upcoming Renewals</h3>
+                            <p class="value" id="renewalsCount">-</p>
+                            <p class="sub-value" id="renewalsRevenue">Loading...</p>
+                        </div>
+                        <div class="metric-card" style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);">
+                            <h3>Failed Payments (Dunning)</h3>
+                            <p class="value" id="dunningCount">-</p>
+                            <p class="sub-value" id="dunningAmount">Loading...</p>
+                        </div>
+                        <div class="metric-card" style="background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);">
+                            <h3>Expired Subscriptions</h3>
+                            <p class="value" id="expiredCount">-</p>
+                            <p class="sub-value" id="expiredRevenue">Loading...</p>
+                        </div>
+                        <div class="metric-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                            <h3>Tax Compliance (GST)</h3>
+                            <p class="value" id="gstAmount">-</p>
+                            <p class="sub-value" id="gstSubValue">Loading...</p>
+                        </div>
+                    </div>
+                    
+                    <div id="billingDetails"></div>
+                </div>
+                
+                <!-- Growth & Acquisition Reports -->
+                <div id="growth" class="report-content">
+                    <h3 style="margin-bottom: 15px; font-size: 16px;">📈 Growth & Acquisition Reports</h3>
+                    
+                    <div class="info-box">
+                        <strong>Note:</strong> Customer Acquisition Cost (CAC) and Trial Conversion Rate require additional data tracking. These will be available in future updates.
+                    </div>
+                    
+                    <div id="growthDetails"></div>
+                </div>
+                
+                <!-- Usage Reports -->
+                <div id="usage" class="report-content">
+                    <h3 style="margin-bottom: 15px; font-size: 16px;">📊 Usage Reports</h3>
+                    
+                    <div id="usageDetails"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+    <script src="/static/js/auth.js"></script>
+    <script src="/static/js/advanced_reports.js"></script>
+    <script>
+        // Set user info for JavaScript
+        window.isLoggedIn = function() { return true; };
+        window.userRole = {% if user_role %}"{{ user_role }}"{% else %}null{% endif %};
+        
+        // Initialize date filters with default values (last 30 days)
+        document.addEventListener('DOMContentLoaded', function() {
+            const endDate = new Date();
+            const startDate = new Date();
+            startDate.setDate(startDate.getDate() - 30);
+            
+            document.getElementById('endDate').value = endDate.toISOString().split('T')[0];
+            document.getElementById('startDate').value = startDate.toISOString().split('T')[0];
+            
+            // Load initial reports after a short delay
+            setTimeout(function() {
+                if (typeof loadAllReports === 'function') {
+                    loadAllReports();
+                } else if (typeof loadTabReports === 'function') {
+                    loadTabReports('financial');
+                }
+            }, 300);
+        });
+    </script>
+</body>
+</html>
+

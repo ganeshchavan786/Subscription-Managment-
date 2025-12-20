@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customers - Subscription SaaS</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        {% include 'partials/navbar.html' %}
+        <main>
+            <div class="page-header">
+                <h2>Customer Management</h2>
+                <div style="display: flex; gap: 10px;" id="customerActions">
+                    <button class="btn btn-primary" onclick="openModal('customerModal')">+ Add Customer</button>
+                    <button class="btn btn-success" onclick="openModal('importModal')">📥 Import CSV</button>
+                </div>
+            </div>
+            
+            <div id="alert" class="alert"></div>
+            
+            <!-- Import Error Report -->
+            <div id="importErrorReport" style="display: none; background: #fff3cd; border: 1px solid #ffc107; border-radius: 6px; padding: 12px; margin-bottom: 15px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <h4 style="margin: 0; font-size: 14px; color: #856404;">⚠️ Import Error Report</h4>
+                    <button onclick="closeErrorReport()" style="background: none; border: none; font-size: 18px; cursor: pointer; color: #856404;">&times;</button>
+                </div>
+                <div id="errorReportContent"></div>
+            </div>
+            
+            <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="customersTableBody">
+                    <tr>
+                        <td colspan="6" class="loading">Loading customers...</td>
+                    </tr>
+                </tbody>
+            </table>
+            </div>
+        </main>
+    </div>
+
+    <!-- Customer Modal -->
+    <div id="customerModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Add/Edit Customer</h3>
+                <span class="close" onclick="closeModal('customerModal')">&times;</span>
+            </div>
+            <form id="customerForm">
+                <input type="hidden" id="customerId" name="id">
+                <div class="form-group">
+                    <label for="customerName">Name *</label>
+                    <input type="text" id="customerName" name="name" required>
+                </div>
+                <div class="form-group">
+                    <label for="customerEmail">Email *</label>
+                    <input type="email" id="customerEmail" name="email" required>
+                </div>
+                <div class="form-group">
+                    <label for="customerPhone">Phone</label>
+                    <input type="tel" id="customerPhone" name="phone">
+                </div>
+                <div class="form-group">
+                    <label for="customerAddress">Address</label>
+                    <textarea id="customerAddress" name="address"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="customerIsActive" name="is_active" checked>
+                        Active
+                    </label>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('customerModal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Import Modal -->
+    <div id="importModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Import Customers from CSV</h3>
+                <span class="close" onclick="closeModal('importModal')">&times;</span>
+            </div>
+            <div style="padding: 15px;">
+                <div style="background: #e7f3ff; border-left: 3px solid #2196F3; padding: 10px; margin-bottom: 15px; border-radius: 4px;">
+                    <p style="margin: 0; font-size: 12px;"><strong>CSV Format:</strong></p>
+                    <p style="margin: 5px 0 0 0; font-size: 11px;">Required columns: name, email<br>
+                    Optional columns: phone, address, is_active (true/false)</p>
+                </div>
+                <form id="importForm" enctype="multipart/form-data">
+                    <div class="form-group">
+                        <label for="csvFile">Select CSV File</label>
+                        <input type="file" id="csvFile" name="file" accept=".csv" required>
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-secondary" onclick="closeModal('importModal')">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Import</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+    <script src="/static/js/auth.js"></script>
+    <script>
+        // Set user info for JavaScript
+        window.isLoggedIn = function() { return true; };
+        window.userRole = {% if user_role %}"{{ user_role }}"{% else %}null{% endif %};
+        
+        // Make loadCustomers globally accessible
+        window.loadCustomers = window.loadCustomers || loadCustomers;
+        
+        // Import functionality
+        document.getElementById('importForm')?.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const fileInput = document.getElementById('csvFile');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                showAlert('Please select a CSV file', 'error');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            const token = window.getToken ? window.getToken() : localStorage.getItem('access_token');
+            const headers = {
+                'Authorization': `Bearer ${token}`
+            };
+            
+            try {
+                showAlert('Importing customers...', 'success');
+                
+                const response = await fetch(`${window.API_BASE || '/api'}/import/customers`, {
+                    method: 'POST',
+                    headers: headers,
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    if (result.error_count > 0) {
+                        showAlert(`Import completed with errors: ${result.success_count} successful, ${result.error_count} failed`, 'warning');
+                        displayErrorReport(result, 'customers');
+                    } else {
+                        showAlert(`Successfully imported ${result.success_count} customers`, 'success');
+                    }
+                    closeModal('importModal');
+                    fileInput.value = '';
+                    loadCustomers(); // Reload customers list
+                } else {
+                    showAlert(result.detail || 'Import failed', 'error');
+                }
+            } catch (error) {
+                showAlert('Error importing file: ' + error.message, 'error');
+            }
+        });
+        
+        function displayErrorReport(result, type) {
+            const reportDiv = document.getElementById('importErrorReport');
+            const contentDiv = document.getElementById('errorReportContent');
+            
+            let html = `<p style="margin: 0 0 10px 0; font-size: 12px;"><strong>Summary:</strong> ${result.success_count} successful, ${result.error_count} errors out of ${result.total_rows} rows</p>`;
+            
+            if (result.errors && result.errors.length > 0) {
+                html += '<div style="max-height: 300px; overflow-y: auto;"><table style="width: 100%; font-size: 11px; border-collapse: collapse;">';
+                html += '<thead><tr style="background: #f8f9fa;"><th style="padding: 6px; text-align: left; border: 1px solid #dee2e6;">Row</th><th style="padding: 6px; text-align: left; border: 1px solid #dee2e6;">Errors</th></tr></thead><tbody>';
+                
+                result.errors.forEach(error => {
+                    html += `<tr><td style="padding: 6px; border: 1px solid #dee2e6;">${error.row}</td><td style="padding: 6px; border: 1px solid #dee2e6; color: #dc3545;">${error.errors.join(', ')}</td></tr>`;
+                });
+                
+                html += '</tbody></table></div>';
+            }
+            
+            contentDiv.innerHTML = html;
+            reportDiv.style.display = 'block';
+        }
+        
+        function closeErrorReport() {
+            document.getElementById('importErrorReport').style.display = 'none';
+        }
+        
+        window.closeErrorReport = closeErrorReport;
+    </script>
+</body>
+</html>
+

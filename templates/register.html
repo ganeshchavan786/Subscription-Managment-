@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - Subscription SaaS</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .register-container {
+            max-width: 500px;
+            margin: 30px auto;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        .register-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .register-header h2 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        .password-strength {
+            font-size: 12px;
+            margin-top: 5px;
+        }
+        .password-strength.weak {
+            color: #dc3545;
+        }
+        .password-strength.medium {
+            color: #ffc107;
+        }
+        .password-strength.strong {
+            color: #28a745;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📦 Subscription SaaS</h1>
+            <nav>
+                <a href="/">Home</a>
+                <a href="/login">Login</a>
+                <a href="/register">Register</a>
+            </nav>
+        </header>
+        <main>
+            <div class="register-container">
+                <div class="register-header">
+                    <h2>📝 Create Account</h2>
+                    <p style="color: #6c757d; font-size: 13px;">Register for a new account</p>
+                </div>
+                
+                <div id="alert" class="alert"></div>
+                
+                <form id="registerForm" method="post" onsubmit="return false;">
+                    <div class="form-group">
+                        <label for="fullName">Full Name</label>
+                        <input type="text" id="fullName" name="full_name" autocomplete="name">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="regEmail">Email Address *</label>
+                        <input type="email" id="regEmail" name="email" required autocomplete="email">
+                        <small style="color: #6c757d; font-size: 12px;">If you're a customer, use your registered email</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="regPassword">Password *</label>
+                        <input type="password" id="regPassword" name="password" required autocomplete="new-password">
+                        <div id="passwordStrength" class="password-strength"></div>
+                        <small style="color: #6c757d; font-size: 12px;">Minimum 8 characters, at least one letter and one number</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="confirmPassword">Confirm Password *</label>
+                        <input type="password" id="confirmPassword" name="confirm_password" required autocomplete="new-password">
+                    </div>
+                    
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary" style="width: 100%;">Register</button>
+                    </div>
+                </form>
+                
+                <div class="register-link" style="text-align: center; margin-top: 20px; padding-top: 20px; border-top: 1px solid #e9ecef;">
+                    <p style="color: #6c757d; font-size: 13px; margin: 0;">
+                        Already have an account? <a href="/login">Login here</a>
+                    </p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+    <script src="/static/js/auth.js"></script>
+</body>
+</html>
+

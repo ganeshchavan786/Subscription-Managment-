@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Subscription Cancelled</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        .email-container {
+            background: white;
+            border-radius: 8px;
+            padding: 30px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .header {
+            background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px 8px 0 0;
+            margin: -30px -30px 20px -30px;
+            text-align: center;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+        }
+        .content {
+            margin: 20px 0;
+        }
+        .info-box {
+            background: #f8d7da;
+            border-left: 4px solid #dc3545;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        .details-box {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #e9ecef;
+        }
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+        .detail-label {
+            font-weight: 600;
+            color: #495057;
+        }
+        .detail-value {
+            color: #212529;
+        }
+        .footer {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #e9ecef;
+            text-align: center;
+            color: #6c757d;
+            font-size: 12px;
+        }
+        .button {
+            display: inline-block;
+            padding: 12px 24px;
+            background: #667eea;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="email-container">
+        <div class="header">
+            <h1>Subscription Cancelled</h1>
+        </div>
+        
+        <div class="content">
+            <p>Dear <strong>{{ customer_name }}</strong>,</p>
+            
+            <div class="info-box">
+                <p style="margin: 0; font-weight: 600; font-size: 16px;">Your subscription has been cancelled as requested.</p>
+            </div>
+            
+            <p>We're sorry to see you go. Your subscription cancellation has been processed successfully.</p>
+            
+            <div class="details-box">
+                <div class="detail-row">
+                    <span class="detail-label">Product:</span>
+                    <span class="detail-value">{{ product_name }}</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-label">Subscription ID:</span>
+                    <span class="detail-value">#{{ subscription_id }}</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-label">Cancellation Date:</span>
+                    <span class="detail-value">{{ cancellation_date }}</span>
+                </div>
+                {% if end_date %}
+                <div class="detail-row">
+                    <span class="detail-label">Access Until:</span>
+                    <span class="detail-value">{{ end_date }}</span>
+                </div>
+                {% endif %}
+            </div>
+            
+            {% if end_date %}
+            <p>You will continue to have access to your subscription until <strong>{{ end_date }}</strong>.</p>
+            {% endif %}
+            
+            <p>If you change your mind, you can reactivate your subscription anytime from your account dashboard.</p>
+            
+            <div style="text-align: center;">
+                <a href="#" class="button">Reactivate Subscription</a>
+            </div>
+            
+            <p>We'd love to hear your feedback about why you cancelled. Your input helps us improve our service.</p>
+        </div>
+        
+        <div class="footer">
+            <p>If you have any questions, please contact our support team.</p>
+            <p>&copy; 2024 Subscription SaaS. All rights reserved.</p>
+        </div>
+    </div>
+</body>
+</html>
+

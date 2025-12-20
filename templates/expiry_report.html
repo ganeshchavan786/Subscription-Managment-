@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Subscription Expiry Report - Subscription SaaS</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .expiry-report-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .filter-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .filter-section h3 {
+            margin-top: 0;
+            margin-bottom: 15px;
+            font-size: 16px;
+            color: #495057;
+        }
+        
+        .filter-options {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: end;
+        }
+        
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        .filter-group label {
+            font-size: 12px;
+            font-weight: 500;
+            color: #495057;
+        }
+        
+        .filter-group select,
+        .filter-group input {
+            padding: 8px 12px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 13px;
+            min-width: 150px;
+        }
+        
+        .expiry-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            font-size: 13px;
+            margin-top: 20px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .expiry-table th,
+        .expiry-table td {
+            padding: 12px;
+            text-align: center;
+            border: 1px solid #dee2e6;
+        }
+        
+        .expiry-table th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-weight: 600;
+            font-size: 12px;
+            text-transform: uppercase;
+        }
+        
+        .expiry-table td {
+            background: white;
+            color: #495057;
+        }
+        
+        .expiry-table tr:hover {
+            background: #f8f9fa;
+        }
+        
+        .month-header {
+            font-weight: 600;
+            background: #e9ecef !important;
+        }
+        
+        .total-row {
+            background: #667eea !important;
+            color: white !important;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        
+        .total-row td {
+            background: #667eea !important;
+            color: white !important;
+        }
+        
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .summary-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+        
+        .summary-card h3 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            opacity: 0.9;
+            font-weight: 500;
+        }
+        
+        .summary-card .value {
+            font-size: 32px;
+            font-weight: bold;
+            margin: 0;
+        }
+        
+        .month-details {
+            margin-top: 20px;
+            display: none;
+        }
+        
+        .month-details.active {
+            display: block;
+        }
+        
+        .month-details h4 {
+            margin-bottom: 10px;
+            font-size: 14px;
+            color: #495057;
+        }
+        
+        .details-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+        
+        .details-table th,
+        .details-table td {
+            padding: 8px;
+            text-align: left;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        .details-table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #495057;
+        }
+        
+        .clickable-month {
+            cursor: pointer;
+            color: #667eea;
+            font-weight: 600;
+        }
+        
+        .clickable-month:hover {
+            text-decoration: underline;
+        }
+        
+        @media (max-width: 768px) {
+            .expiry-table {
+                font-size: 11px;
+                overflow-x: auto;
+                display: block;
+            }
+            
+            .expiry-table th,
+            .expiry-table td {
+                padding: 8px 4px;
+                font-size: 11px;
+            }
+            
+            .filter-options {
+                flex-direction: column;
+            }
+            
+            .filter-group {
+                width: 100%;
+            }
+            
+            .filter-group select,
+            .filter-group input {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        {% include 'partials/navbar.html' %}
+        <main>
+            <div class="page-header">
+                <h2>📅 Subscription Expiry Report</h2>
+                <div>
+                    <button class="btn btn-secondary" onclick="exportToCSV()">Export CSV</button>
+                    <button class="btn btn-primary" onclick="refreshReport()">Refresh</button>
+                </div>
+            </div>
+            
+            <div id="alert" class="alert"></div>
+            
+            <div class="expiry-report-container">
+                <!-- Filter Section -->
+                <div class="filter-section">
+                    <h3>🔍 Filters</h3>
+                    <div class="filter-options">
+                        <div class="filter-group">
+                            <label>Financial Year</label>
+                            <select id="financialYear">
+                                <option value="">Select Financial Year</option>
+                                <option value="current">Current FY</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <label>OR Start Date</label>
+                            <input type="date" id="startDate">
+                        </div>
+                        <div class="filter-group">
+                            <label>OR End Date</label>
+                            <input type="date" id="endDate">
+                        </div>
+                        <div class="filter-group">
+                            <label>&nbsp;</label>
+                            <button class="btn btn-primary" onclick="loadReport()">Load Report</button>
+                        </div>
+                        <div class="filter-group">
+                            <label>&nbsp;</label>
+                            <button class="btn btn-secondary" onclick="resetFilters()">Reset</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Summary Cards -->
+                <div class="summary-cards">
+                    <div class="summary-card">
+                        <h3>Total Expired Customers</h3>
+                        <p class="value" id="totalCustomers">-</p>
+                    </div>
+                    <div class="summary-card" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
+                        <h3>Total Revenue Lost</h3>
+                        <p class="value" id="totalRevenue">-</p>
+                    </div>
+                    <div class="summary-card" style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);">
+                        <h3>Financial Year</h3>
+                        <p class="value" id="financialYearDisplay" style="font-size: 24px;">-</p>
+                    </div>
+                </div>
+                
+                <!-- Month-wise Table -->
+                <div id="reportTableContainer"></div>
+                
+                <!-- Month Details -->
+                <div id="monthDetailsContainer"></div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+    <script src="/static/js/auth.js"></script>
+    <script src="/static/js/expiry_report.js"></script>
+    <script>
+        // Set user info for JavaScript
+        window.isLoggedIn = function() { return true; };
+        window.userRole = {% if user_role %}"{{ user_role }}"{% else %}null{% endif %};
+        
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            // Load financial years
+            if (typeof loadFinancialYears === 'function') {
+                loadFinancialYears();
+            }
+            
+            // Set default to current financial year
+            setTimeout(function() {
+                document.getElementById('financialYear').value = 'current';
+                if (typeof loadReport === 'function') {
+                    loadReport();
+                }
+            }, 500);
+        });
+    </script>
+</body>
+</html>
+
