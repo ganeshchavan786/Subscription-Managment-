@@ -6,9 +6,12 @@ from app.models.email_settings import EmailSettings
 from app.schemas.email_settings import EmailSettingsCreate, EmailSettingsUpdate, EmailSettingsResponse
 from app.services.encryption_service import encrypt_password, decrypt_password
 from app.services.log_service import create_log
-from app.utils.request_utils import get_client_ip
+from app.utils.request_utils import get_client_ip, get_user_agent
+from app.services.audit_service import log_create, log_update
 from app.controllers.auth_controller import oauth2_scheme
 from app.services.auth_service import verify_token, get_user_by_email
+from app.services.job_queue_service import get_all_jobs, clear_all_jobs
+from app.utils.permissions import require_admin
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -57,6 +60,23 @@ def create_email_settings(settings: EmailSettingsCreate, request: Request, db: S
     except:
         pass
     
+    # Check if settings exist
+    existing_settings = db.query(EmailSettings).filter(EmailSettings.is_active == True).first()
+    is_update = existing_settings is not None
+    
+    # Store old values if updating
+    old_values = None
+    if existing_settings:
+        old_values = {
+            "provider": existing_settings.provider,
+            "smtp_host": existing_settings.smtp_host,
+            "smtp_port": existing_settings.smtp_port,
+            "smtp_username": existing_settings.smtp_username,
+            "smtp_from_email": existing_settings.smtp_from_email,
+            "smtp_from_name": existing_settings.smtp_from_name,
+            "smtp_use_tls": existing_settings.smtp_use_tls
+        }
+    
     # Deactivate all existing settings
     db.query(EmailSettings).update({"is_active": False})
     
@@ -80,6 +100,8 @@ def create_email_settings(settings: EmailSettingsCreate, request: Request, db: S
     db.commit()
     db.refresh(db_settings)
     
+    user_agent = get_user_agent(request)
+    
     # Log email settings update
     create_log(
         db=db,
@@ -93,6 +115,44 @@ def create_email_settings(settings: EmailSettingsCreate, request: Request, db: S
         status="Success",
         details={"provider": settings.provider, "smtp_host": settings.smtp_host}
     )
+    
+    # Audit trail logging
+    if user_id:
+        new_values = {
+            "provider": settings.provider,
+            "smtp_host": settings.smtp_host,
+            "smtp_port": settings.smtp_port,
+            "smtp_username": settings.smtp_username,
+            "smtp_from_email": settings.smtp_from_email,
+            "smtp_from_name": settings.smtp_from_name,
+            "smtp_use_tls": settings.smtp_use_tls
+        }
+        
+        if is_update and old_values:
+            log_update(
+                db=db,
+                user_id=user_id,
+                user_email=user_email,
+                resource_type="EmailSettings",
+                resource_id=db_settings.id,
+                old_values=old_values,
+                new_values=new_values,
+                ip_address=ip_address,
+                user_agent=user_agent,
+                message=f"Email settings updated: {settings.provider}"
+            )
+        else:
+            log_create(
+                db=db,
+                user_id=user_id,
+                user_email=user_email,
+                resource_type="EmailSettings",
+                resource_id=db_settings.id,
+                new_values=new_values,
+                ip_address=ip_address,
+                user_agent=user_agent,
+                message=f"Email settings created: {settings.provider}"
+            )
     
     # Reinitialize email service with new settings
     initialize_email_service()
@@ -187,4 +247,42 @@ def get_email_providers():
         }
     }
     return providers
+
+@router.get("/jobs")
+def get_jobs_endpoint(
+    current_user = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    """Get all background jobs (Admin only)"""
+    try:
+        jobs = get_all_jobs()
+        # Format jobs for frontend
+        formatted_jobs = []
+        for job in jobs:
+            formatted_jobs.append({
+                "id": job.get("id", ""),
+                "func_name": job.get("func_name", ""),
+                "status": job.get("status", "unknown"),
+                "created_at": job.get("created_at", ""),
+                "result": job.get("result"),
+                "error": job.get("error")
+            })
+        return formatted_jobs
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error fetching jobs: {str(e)}")
+
+@router.delete("/jobs")
+def clear_jobs_endpoint(
+    current_user = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    """Clear all jobs from queue (Admin only)"""
+    try:
+        success = clear_all_jobs()
+        if success:
+            return {"message": "All jobs cleared successfully"}
+        else:
+            raise HTTPException(status_code=500, detail="Failed to clear jobs")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error clearing jobs: {str(e)}")
 

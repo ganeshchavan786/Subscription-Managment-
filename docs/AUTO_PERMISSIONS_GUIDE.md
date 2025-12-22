@@ -1,305 +1,245 @@
-# Automatic Role & Permission Management Guide
+# 🔄 Auto-Permissions System Guide
 
-## 📋 Overview
+## Overview
 
-जेव्हा नवीन menu किंवा features add करतात, तेव्हा ते automatically role आणि permission management मध्ये integrate होण्यासाठी हा guide आहे.
+जेव्हा तुम्ही नवीन feature (CRUD, Menu, Report, Page) add करता, तेव्हा ते automatically Permissions मध्ये register होते.
 
----
+## 🎯 Features
 
-## 🎯 How It Works
+### 1. **Report Categories**
 
-### **Current System:**
-1. **Resources** - Customers, Products, Subscriptions, Reports, Admin, Users, Permissions
-2. **Actions** - view, create, update, delete, import, export, manage
-3. **Roles** - admin, staff, customer (आणि custom roles)
+Reports दोन categories मध्ये divide केले आहेत:
 
-### **Automatic Integration Process:**
+#### Owner/Management Reports
+- **Access**: फक्त Admin
+- **Example**: Financial Reports, Revenue Reports, Profit & Loss
+- **Use Case**: Sensitive business data जे फक्त owners/managers ला पाहिजे
 
-#### **Step 1: Add Resource to Permissions System**
+#### Employee Reports  
+- **Access**: Admin + Staff
+- **Example**: General Reports, Advanced Reports, Expiry Report
+- **Use Case**: Day-to-day operational reports
 
-**File:** `static/js/admin.js`
+### 2. **Auto-Registration**
 
-```javascript
-// resources array मध्ये नवीन resource add करा
-const resources = [
-    { name: "customers", actions: ["view", "create", "update", "delete", "import"] },
-    { name: "products", actions: ["view", "create", "update", "delete", "import"] },
-    { name: "subscriptions", actions: ["view", "create", "update", "delete", "import"] },
-    { name: "reports", actions: ["view", "create", "export", "delete"] },
-    { name: "admin", actions: ["view", "manage"] },
-    { name: "users", actions: ["view", "create", "update", "delete"] },
-    { name: "permissions", actions: ["manage"] },
-    // नवीन resource add करा:
-    { name: "your_new_feature", actions: ["view", "create", "update", "delete"] }
-];
-```
+नवीन feature add करताना, ते automatically:
+- Feature Registry मध्ये register होते
+- Permissions automatically create होतात
+- All roles साठी default permissions set होतात
 
-#### **Step 2: Initialize Default Permissions**
+## 📝 How to Add New Features
 
-**File:** `app/services/permission_service.py`
+### Example 1: Add New CRUD Feature
 
 ```python
-def initialize_default_permissions(db: Session):
-    default_permissions = [
-        # ... existing permissions ...
-        
-        # नवीन resource साठी default permissions add करा:
-        {"role": "admin", "resource": "your_new_feature", "action": "view", "allowed": True},
-        {"role": "admin", "resource": "your_new_feature", "action": "create", "allowed": True},
-        {"role": "admin", "resource": "your_new_feature", "action": "update", "allowed": True},
-        {"role": "admin", "resource": "your_new_feature", "action": "delete", "allowed": True},
-        
-        {"role": "staff", "resource": "your_new_feature", "action": "view", "allowed": True},
-        {"role": "staff", "resource": "your_new_feature", "action": "create", "allowed": True},
-        {"role": "staff", "resource": "your_new_feature", "action": "update", "allowed": True},
-        {"role": "staff", "resource": "your_new_feature", "action": "delete", "allowed": False},
-        
-        {"role": "customer", "resource": "your_new_feature", "action": "view", "allowed": False},
-        # ... etc
-    ]
+from app.services.feature_registry import FeatureRegistry, FeatureType
+
+# Register new feature
+FeatureRegistry.register_feature(
+    resource="invoices",  # Resource name
+    feature_type=FeatureType.CRUD,
+    description="Invoice management"
+)
+
+# Permissions automatically created:
+# - invoices.view (admin: True, staff: True, customer: False)
+# - invoices.create (admin: True, staff: True, customer: False)
+# - invoices.update (admin: True, staff: True, customer: False)
+# - invoices.delete (admin: True, staff: True, customer: False)
+# - invoices.import (admin: True, staff: True, customer: False)
 ```
 
-#### **Step 3: Add Permission Checks in Controllers**
-
-**File:** `app/controllers/your_controller.py`
+### Example 2: Add New Menu Item
 
 ```python
-from app.utils.permissions import require_admin_or_staff, check_permission
-from app.services.permission_service import check_permission as dynamic_check_permission
+FeatureRegistry.register_feature(
+    resource="invoices",
+    feature_type=FeatureType.MENU,
+    description="Invoices menu"
+)
 
-@router.get("/your-feature/")
-def get_your_feature(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    """Get your feature - Check permission"""
-    # Dynamic permission check
-    if not dynamic_check_permission(db, current_user.role, "your_new_feature", "view"):
-        raise HTTPException(status_code=403, detail="Permission denied")
-    
-    # Your code here
-    pass
-
-@router.post("/your-feature/")
-def create_your_feature(
-    feature: YourFeatureCreate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_admin_or_staff)
-):
-    """Create your feature - Check permission"""
-    # Dynamic permission check
-    if not dynamic_check_permission(db, current_user.role, "your_new_feature", "create"):
-        raise HTTPException(status_code=403, detail="Permission denied")
-    
-    # Your code here
-    pass
+# Permission automatically created:
+# - invoices.view (for menu visibility)
 ```
 
-#### **Step 4: Add Permission Checks in Frontend**
+### Example 3: Add Owner/Management Report
 
-**File:** `templates/your_feature.html`
+```python
+from app.services.feature_registry import ReportCategory
 
-```html
-{% if user_role == 'admin' or user_role == 'staff' %}
-    <button onclick="createFeature()">Create</button>
-{% endif %}
+FeatureRegistry.register_feature(
+    resource="financial_summary",
+    feature_type=FeatureType.REPORT,
+    description="Financial Summary Report (Owner/Management)",
+    report_category=ReportCategory.OWNER_MANAGEMENT
+)
+
+# Permissions automatically created:
+# - financial_summary.view (admin: True, staff: False, customer: False)
+# - financial_summary.create (admin: True, staff: False, customer: False)
+# - financial_summary.export (admin: True, staff: False, customer: False)
+# - financial_summary.delete (admin: True, staff: False, customer: False)
 ```
 
-**File:** `static/js/your_feature.js`
+### Example 4: Add Employee Report
 
-```javascript
-// Permission check before API call
-async function createFeature() {
-    // Check permission (if you have user role info)
-    if (window.userRole !== 'admin' && window.userRole !== 'staff') {
-        showAlert('You do not have permission to create', 'error');
-        return;
+```python
+FeatureRegistry.register_feature(
+    resource="daily_sales",
+    feature_type=FeatureType.REPORT,
+    description="Daily Sales Report",
+    report_category=ReportCategory.EMPLOYEE
+)
+
+# Permissions automatically created:
+# - daily_sales.view (admin: True, staff: True, customer: False)
+# - daily_sales.create (admin: True, staff: False, customer: False)
+# - daily_sales.export (admin: True, staff: False, customer: False)
+# - daily_sales.delete (admin: True, staff: False, customer: False)
+```
+
+### Example 5: Custom Permissions
+
+```python
+FeatureRegistry.register_feature(
+    resource="sensitive_data",
+    feature_type=FeatureType.CRUD,
+    description="Sensitive Data Management",
+    custom_permissions={
+        "admin": {"view": True, "create": True, "update": True, "delete": True},
+        "staff": {"view": True, "create": False, "update": False, "delete": False},
+        "customer": {"view": False, "create": False, "update": False, "delete": False}
     }
-    
-    // Your API call
-}
+)
 ```
 
-#### **Step 5: Add Navigation Menu (Optional)**
+## 🔧 Implementation Steps
 
-**File:** `templates/partials/navbar.html`
+### Step 1: Register Feature
 
-```html
-{% if user_role == 'admin' or user_role == 'staff' %}
-    <a href="/your-feature">Your Feature</a>
+Add to `app/services/feature_registry.py` in `initialize_default_features()`:
+
+```python
+def initialize_default_features():
+    # ... existing features ...
+    
+    # Add your new feature
+    FeatureRegistry.register_feature(
+        resource="your_resource",
+        feature_type=FeatureType.CRUD,  # or MENU, REPORT, PAGE
+        description="Your feature description",
+        report_category=ReportCategory.EMPLOYEE  # Only for reports
+    )
+```
+
+### Step 2: Initialize Permissions
+
+Run permission initialization:
+
+```python
+from app.database import SessionLocal
+from app.services.permission_service import initialize_default_permissions
+
+db = SessionLocal()
+initialize_default_permissions(db)
+db.close()
+```
+
+Or use the script:
+```bash
+python scripts/create_dummy_data.py
+```
+
+### Step 3: Use in Templates
+
+In your template (e.g., `navbar.html`):
+
+```jinja2
+{% if has_permission('your_resource', 'view') %}
+    <a href="/your-resource">Your Resource</a>
 {% endif %}
 ```
 
----
+### Step 4: Use in Controllers
 
-## 🔄 Automatic Process Flow
-
-### **When Adding New Feature:**
-
-1. **Define Resource** → `resources` array मध्ये add करा
-2. **Set Default Permissions** → `initialize_default_permissions()` मध्ये add करा
-3. **Add Permission Checks** → Controllers मध्ये `check_permission()` use करा
-4. **Update UI** → Frontend मध्ये role checks add करा
-5. **Test** → Admin panel मध्ये permissions configure करा
-
-### **Admin Can Then:**
-- Admin panel → "Role and Permissions" tab
-- Select role (e.g., "staff")
-- Find "Your New Feature" resource
-- Enable/disable actions (view, create, update, delete)
-- Save permissions
-
----
-
-## 📝 Example: Adding "Invoices" Feature
-
-### **1. Add to Resources Array**
-
-```javascript
-// static/js/admin.js
-const resources = [
-    // ... existing ...
-    { name: "invoices", actions: ["view", "create", "update", "delete", "export", "print"] }
-];
-```
-
-### **2. Add Default Permissions**
+In your controller:
 
 ```python
-# app/services/permission_service.py
-default_permissions = [
-    # Admin - Full access
-    {"role": "admin", "resource": "invoices", "action": "view", "allowed": True},
-    {"role": "admin", "resource": "invoices", "action": "create", "allowed": True},
-    {"role": "admin", "resource": "invoices", "action": "update", "allowed": True},
-    {"role": "admin", "resource": "invoices", "action": "delete", "allowed": True},
-    {"role": "admin", "resource": "invoices", "action": "export", "allowed": True},
-    {"role": "admin", "resource": "invoices", "action": "print", "allowed": True},
-    
-    # Staff - Limited access
-    {"role": "staff", "resource": "invoices", "action": "view", "allowed": True},
-    {"role": "staff", "resource": "invoices", "action": "create", "allowed": True},
-    {"role": "staff", "resource": "invoices", "action": "update", "allowed": True},
-    {"role": "staff", "resource": "invoices", "action": "delete", "allowed": False},
-    {"role": "staff", "resource": "invoices", "action": "export", "allowed": True},
-    {"role": "staff", "resource": "invoices", "action": "print", "allowed": True},
-    
-    # Customer - View only
-    {"role": "customer", "resource": "invoices", "action": "view", "allowed": True},
-    {"role": "customer", "resource": "invoices", "action": "create", "allowed": False},
-    {"role": "customer", "resource": "invoices", "action": "update", "allowed": False},
-    {"role": "customer", "resource": "invoices", "action": "delete", "allowed": False},
-    {"role": "customer", "resource": "invoices", "action": "export", "allowed": True},
-    {"role": "customer", "resource": "invoices", "action": "print", "allowed": True},
-]
-```
+from app.utils.permissions import require_permission
 
-### **3. Add Permission Checks**
-
-```python
-# app/controllers/invoice_controller.py
-from app.services.permission_service import check_permission
-
-@router.get("/invoices/")
-def get_invoices(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+@router.get("/your-resource")
+def get_your_resource(
+    current_user: User = Depends(require_permission("your_resource", "view"))
 ):
-    if not check_permission(db, current_user.role, "invoices", "view"):
-        raise HTTPException(status_code=403, detail="Permission denied")
-    # ... rest of code
+    # Your code
+    pass
 ```
 
-### **4. Update UI**
+## 📊 Report Categories
 
-```html
-<!-- templates/invoices.html -->
-{% if user_role == 'admin' or user_role == 'staff' %}
-    <button onclick="createInvoice()">Create Invoice</button>
-{% endif %}
-```
+### Owner/Management Reports
+- **Who can access**: Admin only
+- **Use cases**: 
+  - Financial summaries
+  - Revenue analysis
+  - Profit & Loss
+  - Business intelligence
+  - Strategic reports
 
----
+### Employee Reports
+- **Who can access**: Admin + Staff
+- **Use cases**:
+  - Daily operations
+  - Customer reports
+  - Subscription reports
+  - Operational analytics
 
-## 🎨 UI Integration
+### Public Reports
+- **Who can access**: Admin + Staff + Customer
+- **Use cases**:
+  - Public dashboards
+  - General statistics
 
-### **Permissions Tab Automatically Shows:**
-- ✅ नवीन resource automatically दिसेल
-- ✅ सर्व actions checkboxes automatically दिसतील
-- ✅ "Select All" checkbox automatically काम करेल
-- ✅ Admin role permissions automatically save होतील
+## 🎨 Default Permissions Matrix
 
-### **No Manual UI Changes Needed:**
-- Permissions tab dynamically loads resources from `resources` array
-- UI automatically adapts to new resources
-- Admin can configure permissions via UI
+| Feature Type | Admin | Staff | Customer |
+|--------------|-------|-------|----------|
+| **CRUD** | Full (view, create, update, delete, import) | Full | None |
+| **Menu** | View | View | None |
+| **Report (Employee)** | Full | View only | None |
+| **Report (Owner)** | Full | None | None |
+| **Page** | View | View | None |
 
----
-
-## 🔧 Helper Functions
-
-### **Check Permission in Backend:**
+## 🔍 Checking Registered Features
 
 ```python
-from app.services.permission_service import check_permission
+from app.services.feature_registry import FeatureRegistry
 
-# In your controller
-if not check_permission(db, current_user.role, "resource_name", "action_name"):
-    raise HTTPException(status_code=403, detail="Permission denied")
+# Get all features
+features = FeatureRegistry.get_all_features()
+print(features)
+
+# Get permissions for a feature
+from app.services.feature_registry import FeatureType
+perms = FeatureRegistry.get_feature_permissions("customers", FeatureType.CRUD)
+print(perms)
 ```
 
-### **Check Permission in Frontend:**
+## ✅ Best Practices
 
-```javascript
-// Check if user has permission (if role info available)
-if (window.userRole === 'admin' || window.userRole === 'staff') {
-    // Allow action
-} else {
-    showAlert('Permission denied', 'error');
-}
-```
+1. **Always register features** before using them
+2. **Use appropriate report categories** for sensitive data
+3. **Test permissions** after adding new features
+4. **Document custom permissions** if you override defaults
+5. **Run permission initialization** after adding features
 
----
+## 🚀 Quick Start
 
-## ✅ Checklist for New Feature
-
-- [ ] Add resource to `resources` array in `admin.js`
-- [ ] Add default permissions in `permission_service.py`
-- [ ] Add permission checks in controller
-- [ ] Add role checks in frontend UI
-- [ ] Add navigation link (if needed)
-- [ ] Test permissions in Admin panel
-- [ ] Verify all roles can/cannot access as expected
+1. **Add feature registration** in `feature_registry.py`
+2. **Run**: `python scripts/create_dummy_data.py`
+3. **Check**: Admin → Role and Permissions
+4. **Use**: `has_permission('resource', 'action')` in templates
 
 ---
 
-## 🚀 Quick Start Template
-
-```python
-# 1. Add to resources array
-{ name: "new_feature", actions: ["view", "create", "update", "delete"] }
-
-# 2. Add default permissions
-{"role": "admin", "resource": "new_feature", "action": "view", "allowed": True},
-{"role": "staff", "resource": "new_feature", "action": "view", "allowed": True},
-{"role": "customer", "resource": "new_feature", "action": "view", "allowed": False},
-
-# 3. Add permission check
-if not check_permission(db, current_user.role, "new_feature", "view"):
-    raise HTTPException(status_code=403, detail="Permission denied")
-```
-
----
-
-## 📌 Important Notes
-
-1. **Resource Name** - Always use lowercase, no spaces (e.g., "your_feature")
-2. **Action Names** - Standard actions: view, create, update, delete, import, export, manage
-3. **Default Permissions** - Always set for admin, staff, customer roles
-4. **Permission Checks** - Always check before allowing action
-5. **UI Checks** - Hide/show buttons based on role
-
----
-
-**सारांश:** नवीन feature add करताना फक्त 3-4 files मध्ये changes करावे लागतात, आणि permissions automatically UI मध्ये दिसतील! 🎉
-
+**आता नवीन features automatically Permissions मध्ये येतील!** 🎉

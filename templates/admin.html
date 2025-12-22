@@ -16,13 +16,13 @@
         .provider-selector {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-            gap: 10px;
-            margin-bottom: 15px;
+            gap: 8px;
+            margin-bottom: 10px;
         }
         .provider-card {
             border: 1px solid #e9ecef;
             border-radius: 6px;
-            padding: 10px;
+            padding: 8px;
             cursor: pointer;
             transition: all 0.3s;
             text-align: center;
@@ -38,42 +38,42 @@
         .provider-card h4 {
             margin: 0 0 3px 0;
             color: #333;
-            font-size: 13px;
+            font-size: 12px;
         }
         .provider-card p {
             margin: 0;
-            font-size: 11px;
+            font-size: 10px;
             color: #6c757d;
         }
         .instructions-box {
             background: #fff3cd;
             border-left: 3px solid #ffc107;
-            padding: 10px;
-            margin: 12px 0;
+            padding: 8px;
+            margin: 10px 0;
             border-radius: 4px;
-            font-size: 12px;
+            font-size: 11px;
         }
         .test-email-section {
-            margin-top: 15px;
-            padding-top: 15px;
+            margin-top: 10px;
+            padding-top: 10px;
             border-top: 1px solid #e9ecef;
         }
         .admin-tabs {
             display: flex;
-            gap: 5px;
+            gap: 4px;
             border-bottom: 2px solid #e9ecef;
-            margin-bottom: 15px;
+            margin-bottom: 10px;
             flex-wrap: wrap;
         }
         .tab-button {
-            padding: 10px 16px;
+            padding: 8px 12px;
             border: none;
             background: transparent;
             cursor: pointer;
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 500;
             color: #6c757d;
-            border-bottom: 3px solid transparent;
+            border-bottom: 2px solid transparent;
             transition: all 0.3s;
             margin-bottom: -2px;
         }
@@ -98,14 +98,14 @@
             background: white;
             border: 1px solid #dee2e6;
             border-radius: 6px;
-            padding: 15px;
+            padding: 10px 12px;
         }
         .permission-resource-title {
             font-weight: 600;
-            font-size: 15px;
+            font-size: 13px;
             color: #495057;
-            margin-bottom: 12px;
-            padding-bottom: 8px;
+            margin-bottom: 10px;
+            padding-bottom: 6px;
             border-bottom: 1px solid #e9ecef;
             display: flex;
             align-items: center;
@@ -236,6 +236,8 @@
                 <button class="tab-button" onclick="openTab(event, 'systemTab')">⚙️ System Settings</button>
                 <button class="tab-button" onclick="openTab(event, 'usersTab')">👥 Users</button>
                 <button class="tab-button" onclick="openTab(event, 'permissionsTab')">🔐 Permissions</button>
+                <button class="tab-button" onclick="openTab(event, 'reportsTab')">📊 Reports Management</button>
+                <button class="tab-button" onclick="openTab(event, 'jobsTab')">⚡ Background Jobs</button>
                 <button class="tab-button" onclick="openTab(event, 'auditTab')">📜 Audit Trail</button>
                 <button class="tab-button" onclick="openTab(event, 'logsTab')">📋 Activity Logs</button>
             </div>
@@ -433,6 +435,25 @@
             </div>
             
             <!-- Permissions Tab -->
+            <!-- Reports Management Tab -->
+            <div id="reportsTab" class="tab-content">
+                <div style="max-width: 1200px; margin: 0 auto;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <div>
+                            <h3 style="margin: 0; color: #333;">📊 Reports Management</h3>
+                            <p style="margin: 5px 0 0 0; color: #6c757d; font-size: 13px;">Select which reports to show to which roles</p>
+                        </div>
+                        <button class="btn btn-primary" onclick="initializeReports()" style="padding: 8px 16px; font-size: 13px;">Initialize Default Reports</button>
+                    </div>
+                    
+                    <div id="alertReports" class="alert" style="display: none;"></div>
+                    
+                    <div id="reportsContainer" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 15px;">
+                        <div class="loading">Loading reports...</div>
+                    </div>
+                </div>
+            </div>
+            
             <div id="permissionsTab" class="tab-content">
                 <h3>Role and Permissions Management</h3>
                 <p style="color: #666; font-size: 13px; margin-bottom: 20px;">Create new roles or manage existing role permissions</p>
@@ -487,6 +508,62 @@
                 </div>
                 
                 <div id="permissionsLoading" class="loading" style="display: none;">Loading permissions...</div>
+            </div>
+            
+            <!-- Background Jobs Tab -->
+            <div id="jobsTab" class="tab-content">
+                <h3>⚡ Background Jobs</h3>
+                <p style="color: #666; font-size: 13px; margin-bottom: 20px;">Monitor and manage background job queue (Email sending, CSV imports, etc.)</p>
+                
+                <!-- Statistics Cards -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 15px;">
+                    <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 12px; border-radius: 6px;">
+                        <h4 style="margin: 0 0 5px 0; font-size: 12px; opacity: 0.9;">Total Jobs</h4>
+                        <p style="margin: 0; font-size: 20px; font-weight: bold;" id="totalJobs">-</p>
+                    </div>
+                    <div style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; padding: 12px; border-radius: 6px;">
+                        <h4 style="margin: 0 0 5px 0; font-size: 12px; opacity: 0.9;">Queued</h4>
+                        <p style="margin: 0; font-size: 20px; font-weight: bold;" id="queuedJobs">-</p>
+                    </div>
+                    <div style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); color: white; padding: 12px; border-radius: 6px;">
+                        <h4 style="margin: 0 0 5px 0; font-size: 12px; opacity: 0.9;">Completed</h4>
+                        <p style="margin: 0; font-size: 20px; font-weight: bold;" id="completedJobs">-</p>
+                    </div>
+                    <div style="background: linear-gradient(135deg, #dc3545 0%, #c82333 100%); color: white; padding: 12px; border-radius: 6px;">
+                        <h4 style="margin: 0 0 5px 0; font-size: 12px; opacity: 0.9;">Failed</h4>
+                        <p style="margin: 0; font-size: 20px; font-weight: bold;" id="failedJobs">-</p>
+                    </div>
+                </div>
+                
+                <!-- Actions -->
+                <div style="display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
+                    <button class="btn btn-primary" onclick="loadJobs()" style="padding: 8px 15px; font-size: 12px;">🔄 Refresh</button>
+                    <button class="btn btn-secondary" onclick="clearCompletedJobs()" style="padding: 8px 15px; font-size: 12px;">🗑️ Clear Completed</button>
+                    <button class="btn btn-danger" onclick="clearAllJobs()" style="padding: 8px 15px; font-size: 12px;">⚠️ Clear All</button>
+                </div>
+                
+                <!-- Jobs Table -->
+                <div class="table-wrapper" style="overflow-x: auto;">
+                    <table class="table" style="font-size: 12px;">
+                        <thead>
+                            <tr>
+                                <th style="padding: 8px;">Job ID</th>
+                                <th style="padding: 8px;">Function</th>
+                                <th style="padding: 8px;">Status</th>
+                                <th style="padding: 8px;">Created</th>
+                                <th style="padding: 8px;">Result</th>
+                                <th style="padding: 8px;">Error</th>
+                            </tr>
+                        </thead>
+                        <tbody id="jobsTableBody">
+                            <tr>
+                                <td colspan="6" class="loading">Loading jobs...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div id="jobsAlert" class="alert" style="display: none; margin-top: 15px;"></div>
             </div>
             
             <!-- Audit Trail Tab -->

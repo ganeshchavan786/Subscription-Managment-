@@ -1,25 +1,18 @@
 // User management functionality
 // API_BASE is available from app.js (loaded first) via window object
 
-// Check authentication
-if (!isLoggedIn()) {
-    window.location.href = '/login';
-}
+// Server handles authentication - no need to check token here
+// If not authenticated, server will redirect to login
 
-// Get auth token
-function getAuthHeaders() {
-    const token = getToken();
-    return {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-    };
-}
+// Use window.getAuthHeaders from app.js for consistent authentication
+// This handles both token-based and cookie-based authentication
 
 // Load users
 async function loadUsers() {
     try {
         const response = await fetch(`${window.API_BASE || '/api'}/users/`, {
-            headers: getAuthHeaders()
+            headers: window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' },
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (response.ok) {
@@ -59,7 +52,8 @@ async function loadUsers() {
 async function loadCustomersForUser() {
     try {
         const response = await fetch(`${window.API_BASE || '/api'}/customers/`, {
-            headers: getAuthHeaders()
+            headers: window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' },
+            credentials: 'include'  // Include cookies for authentication
         });
         const customers = await response.json();
         const select = document.getElementById('userCustomerId');
@@ -100,7 +94,8 @@ async function createUser(event) {
     try {
         const response = await fetch(`${window.API_BASE || '/api'}/users/`, {
             method: 'POST',
-            headers: getAuthHeaders(),
+            headers: window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' },
+            credentials: 'include',  // Include cookies for authentication
             body: JSON.stringify(user)
         });
         
@@ -121,7 +116,8 @@ async function createUser(event) {
 async function editUser(id) {
     try {
         const response = await fetch(`${window.API_BASE || '/api'}/users/${id}`, {
-            headers: getAuthHeaders()
+            headers: window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' },
+            credentials: 'include'  // Include cookies for authentication
         });
         const user = await response.json();
         
@@ -160,7 +156,8 @@ async function updateUser(event) {
     try {
         const response = await fetch(`${window.API_BASE || '/api'}/users/${id}`, {
             method: 'PUT',
-            headers: getAuthHeaders(),
+            headers: window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' },
+            credentials: 'include',  // Include cookies for authentication
             body: JSON.stringify(updateData)
         });
         
@@ -184,7 +181,8 @@ async function deleteUser(id) {
     try {
         const response = await fetch(`${window.API_BASE || '/api'}/users/${id}`, {
             method: 'DELETE',
-            headers: getAuthHeaders()
+            headers: window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' },
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (response.ok) {

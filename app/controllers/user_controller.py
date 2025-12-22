@@ -4,13 +4,18 @@ from typing import List
 from app.database import get_db
 from app.models.user import User
 from app.models.customer import Customer
+from app.services.job_queue_service import enqueue_email_task
+import logging
+
+logger = logging.getLogger(__name__)
 from app.schemas.user import UserCreate, UserUpdate, UserResponse, PasswordChange
 from app.services.auth_service import create_user, get_user_by_email
 from app.services.password_service import verify_password, hash_password, is_password_strong
 from app.controllers.auth_controller import oauth2_scheme
 from app.services.auth_service import verify_token as verify_auth_token
 from app.services.log_service import create_log
-from app.utils.request_utils import get_client_ip
+from app.services.audit_service import log_create, log_update
+from app.utils.request_utils import get_client_ip, get_user_agent
 from fastapi import Request
 import logging
 
@@ -114,6 +119,8 @@ def create_user_endpoint(
         customer_id=user_data.customer_id
     )
     
+    user_agent = get_user_agent(request)
+    
     # Log user creation by admin
     create_log(
         db=db,
@@ -127,6 +134,50 @@ def create_user_endpoint(
         status="Success",
         details={"created_user_id": user.id, "created_user_email": user.email, "role": user_data.role}
     )
+    
+    # Audit trail logging
+    log_create(
+        db=db,
+        user_id=current_user.id,
+        user_email=current_user.email,
+        resource_type="User",
+        resource_id=user.id,
+        new_values={
+            "email": user.email,
+            "full_name": user.full_name,
+            "role": user.role,
+            "customer_id": user.customer_id,
+            "is_active": user.is_active
+        },
+        ip_address=ip_address,
+        user_agent=user_agent,
+        message=f"User '{user.email}' created by admin"
+    )
+    
+    # Queue welcome email in background
+    try:
+        # Get customer if linked
+        customer = None
+        if user.customer_id:
+            customer = db.query(Customer).filter(Customer.id == user.customer_id).first()
+        
+        # Queue welcome email
+        if customer:
+            job_id = enqueue_email_task(
+                customer_id=customer.id,
+                email_type='welcome',
+                user_email=user.email,
+                user_name=user.full_name,
+                role=user.role
+            )
+            logger.info(f"Welcome email queued: job_id={job_id} for customer {customer.id}")
+        else:
+            # If no customer, still try to send welcome email with user info
+            # We'll need to handle this in the email task
+            logger.info(f"No customer linked, skipping welcome email for {user.email}")
+    except Exception as e:
+        logger.error(f"Failed to queue welcome email: {str(e)}")
+        # Don't fail user creation if email queueing fails
     
     return user
 
@@ -154,6 +205,15 @@ def update_user(
     
     old_role = user.role
     
+    # Store old values for audit trail
+    old_values = {
+        "email": user.email,
+        "full_name": user.full_name,
+        "role": user.role,
+        "customer_id": user.customer_id,
+        "is_active": user.is_active
+    }
+    
     # Admin can change role, others cannot
     if current_user.role != "admin" and "role" in user_data.dict(exclude_unset=True):
         raise HTTPException(
@@ -167,6 +227,8 @@ def update_user(
     
     db.commit()
     db.refresh(user)
+    
+    user_agent = get_user_agent(request)
     
     # Log user update
     if 'role' in update_data and old_role != user.role:
@@ -195,6 +257,20 @@ def update_user(
             status="Success",
             details={"target_user_id": user_id, "updated_fields": list(update_data.keys())}
         )
+    
+    # Audit trail logging
+    log_update(
+        db=db,
+        user_id=current_user.id,
+        user_email=current_user.email,
+        resource_type="User",
+        resource_id=user_id,
+        old_values=old_values,
+        new_values={**old_values, **update_data},
+        ip_address=ip_address,
+        user_agent=user_agent,
+        message=f"User '{user.email}' updated"
+    )
     
     return user
 

@@ -12,6 +12,7 @@ from app.models.product import Product
 from app.models.subscription import Subscription
 from app.models.customer import Customer as CustomerModel
 from app.models.product import Product as ProductModel
+from app.models.user import User
 from app.services.subscription_service import create_subscription as create_subscription_service
 from app.schemas.subscription import SubscriptionCreate
 
@@ -204,6 +205,84 @@ def validate_subscription_row(row: Dict[str, str], row_num: int, db: Session) ->
                 errors.append("Invalid end_date format (use YYYY-MM-DD or DD-MM-YYYY)")
     
     return len(errors) == 0, data, errors
+
+
+def process_csv_import_file(db: Session, file_path: str, import_type: str, user_id: int = None) -> Dict[str, Any]:
+    """
+    Process CSV import from saved file
+    This function is called from background worker
+    
+    Args:
+        db: Database session
+        file_path: Path to saved CSV file
+        import_type: Type of import (customers, products, subscriptions)
+        user_id: User performing the import
+    
+    Returns:
+        dict: Import result with success_count, error_count, errors
+    """
+    import os
+    
+    try:
+        # Read file
+        with open(file_path, 'r', encoding='utf-8-sig') as f:
+            file_content = f.read().encode('utf-8')
+        
+        # Parse CSV
+        rows = parse_csv_file(file_content)
+        
+        if not rows:
+            return {
+                'success_count': 0,
+                'error_count': 0,
+                'errors': [{'row': 0, 'data': {}, 'errors': ['CSV file is empty']}]
+            }
+        
+        # Import based on type
+        if import_type == 'customers':
+            user = db.query(User).filter(User.id == user_id).first() if user_id else None
+            result = import_customers(
+                db=db,
+                rows=rows,
+                user_id=user_id,
+                user_email=user.email if user else None
+            )
+        elif import_type == 'products':
+            user = db.query(User).filter(User.id == user_id).first() if user_id else None
+            result = import_products(
+                db=db,
+                rows=rows,
+                user_id=user_id,
+                user_email=user.email if user else None
+            )
+        elif import_type == 'subscriptions':
+            user = db.query(User).filter(User.id == user_id).first() if user_id else None
+            result = import_subscriptions(
+                db=db,
+                rows=rows,
+                user_id=user_id,
+                user_email=user.email if user else None
+            )
+        else:
+            raise ValueError(f"Unknown import type: {import_type}")
+        
+        # Clean up file after processing
+        try:
+            if os.path.exists(file_path):
+                os.remove(file_path)
+        except Exception as e:
+            pass  # Don't fail if file deletion fails
+        
+        return result
+        
+    except Exception as e:
+        # Clean up file on error
+        try:
+            if os.path.exists(file_path):
+                os.remove(file_path)
+        except:
+            pass
+        raise
 
 
 def import_customers(db: Session, rows: List[Dict[str, str]], user_id: int = None, user_email: str = None) -> Dict[str, Any]:

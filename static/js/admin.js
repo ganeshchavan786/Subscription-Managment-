@@ -2,38 +2,13 @@
 // API_BASE is available from app.js (loaded first) via window object
 
 // Check authentication and admin role
+// Server handles authentication - this is just for client-side role check
 function checkAdminAccess() {
-    // Get token from localStorage
-    const token = localStorage.getItem('access_token');
-    if (!token) {
-        window.location.href = '/login?redirect=/admin';
-        return false;
-    }
-    
-    // Check if user role is admin (from template or API)
+    // Server will redirect if not authenticated
+    // Check if user role is admin (from template)
     const userRole = window.userRole;
     if (userRole !== 'admin') {
-        // Verify with API
-        fetch(`${window.API_BASE || '/api'}/auth/me`, {
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-            }
-        })
-        .then(response => {
-            if (response.ok) {
-                return response.json();
-            }
-            throw new Error('Not authenticated');
-        })
-        .then(user => {
-            if (user.role !== 'admin') {
-                window.location.href = '/dashboard';
-            }
-        })
-        .catch(() => {
-            window.location.href = '/login?redirect=/admin';
-        });
+        // Server will handle redirect if not admin
         return false;
     }
     return true;
@@ -44,7 +19,9 @@ let emailProviders = {};
 // Load email providers
 async function loadEmailProviders() {
     try {
-        const response = await fetch(`${window.API_BASE || '/api'}/admin/email-providers`);
+        const response = await fetch(`${window.API_BASE || '/api'}/admin/email-providers`, {
+            credentials: 'include'  // Include cookies for authentication
+        });
         emailProviders = await response.json();
         
         const selector = document.getElementById('providerSelector');
@@ -94,9 +71,10 @@ function selectProvider(providerKey) {
 // Load current email settings
 async function loadEmailSettings() {
     try {
-        const headers = getAuthHeaders();
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
         const response = await fetch(`${window.API_BASE || '/api'}/admin/email-settings`, {
-            headers: headers
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (!response.ok) {
@@ -152,10 +130,11 @@ async function saveEmailSettings(event) {
     };
     
     try {
-        const headers = getAuthHeaders();
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
         const response = await fetch(`${window.API_BASE || '/api'}/admin/email-settings`, {
             method: 'POST',
             headers: headers,
+            credentials: 'include',  // Include cookies for authentication
             body: JSON.stringify(settings)
         });
         
@@ -245,18 +224,22 @@ function openTab(evt, tabName) {
         loadCustomersForUser();
     } else if (tabName === 'permissionsTab') {
         loadPermissions();
+    } else if (tabName === 'reportsTab') {
+        loadReports();
     } else if (tabName === 'auditTab') {
         loadAuditTrail();
     } else if (tabName === 'logsTab') {
         loadLogsStatistics();
         loadLogs();
+    } else if (tabName === 'jobsTab') {
+        loadJobs();
     }
 }
 
 // Load dashboard data
 async function loadDashboardData() {
     try {
-        const headers = getAuthHeaders();
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
         // Load customers count
         const customersRes = await fetch(`${window.API_BASE || '/api'}/customers/`, {
             headers: headers
@@ -268,7 +251,8 @@ async function loadDashboardData() {
         
         // Load products count
         const productsRes = await fetch(`${window.API_BASE || '/api'}/products/`, {
-            headers: headers
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
         });
         if (productsRes.ok) {
             const products = await productsRes.json();
@@ -277,7 +261,8 @@ async function loadDashboardData() {
         
         // Load subscriptions
         const subsRes = await fetch(`${window.API_BASE || '/api'}/subscriptions/`, {
-            headers: headers
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
         });
         if (subsRes.ok) {
             const subscriptions = await subsRes.json();
@@ -297,10 +282,11 @@ async function loadDashboardData() {
 // Load system data
 async function loadSystemData() {
     try {
-        const headers = getAuthHeaders();
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
         // Load statistics
         const customersRes = await fetch(`${window.API_BASE || '/api'}/customers/`, {
-            headers: headers
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
         });
         if (customersRes.ok) {
             const customers = await customersRes.json();
@@ -308,7 +294,8 @@ async function loadSystemData() {
         }
         
         const productsRes = await fetch(`${window.API_BASE || '/api'}/products/`, {
-            headers: headers
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
         });
         if (productsRes.ok) {
             const products = await productsRes.json();
@@ -316,7 +303,8 @@ async function loadSystemData() {
         }
         
         const subsRes = await fetch(`${window.API_BASE || '/api'}/subscriptions/`, {
-            headers: headers
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
         });
         if (subsRes.ok) {
             const subscriptions = await subsRes.json();
@@ -328,7 +316,8 @@ async function loadSystemData() {
         
         // Check scheduler status
         const emailSettingsRes = await fetch(`${window.API_BASE || '/api'}/admin/email-settings`, {
-            headers: headers
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
         });
         if (emailSettingsRes.ok) {
             document.getElementById('schedulerStatus').textContent = 'Active';
@@ -348,22 +337,17 @@ async function loadSystemData() {
 let currentLogsPage = 0;
 const logsPerPage = 50;
 
-function getAuthHeaders() {
-    const token = window.getToken ? window.getToken() : localStorage.getItem('access_token');
-    if (!token) {
-        return { 'Content-Type': 'application/json' };
-    }
-    return {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-    };
-}
+// Use window.getAuthHeaders from app.js for consistent authentication
+// This handles both token-based and cookie-based authentication
 
 async function loadLogsStatistics() {
-    const headers = getAuthHeaders();
+    const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
     
     try {
-        const res = await fetch(`${window.API_BASE || '/api'}/logs/statistics?days=7`, { headers });
+        const res = await fetch(`${window.API_BASE || '/api'}/logs/statistics?days=7`, { 
+            headers,
+            credentials: 'include'  // Include cookies for authentication
+        });
         if (res.ok) {
             const stats = await res.json();
             document.getElementById('totalLogs').textContent = stats.total_logs || 0;
@@ -377,7 +361,7 @@ async function loadLogsStatistics() {
 }
 
 async function loadLogs() {
-    const headers = getAuthHeaders();
+    const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
     const level = document.getElementById('logLevel')?.value || '';
     const category = document.getElementById('logCategory')?.value || '';
     const startDate = document.getElementById('logStartDate')?.value || '';
@@ -398,7 +382,10 @@ async function loadLogs() {
     
     try {
         // Load logs
-        const logsRes = await fetch(`${window.API_BASE || '/api'}/logs/?${params}`, { headers });
+        const logsRes = await fetch(`${window.API_BASE || '/api'}/logs/?${params}`, { 
+            headers,
+            credentials: 'include'  // Include cookies for authentication
+        });
         
         // Load count
         const countParams = new URLSearchParams();
@@ -408,7 +395,10 @@ async function loadLogs() {
         if (endDate) countParams.append('end_date', endDate);
         if (search) countParams.append('search', search);
         
-        const countRes = await fetch(`${window.API_BASE || '/api'}/logs/count?${countParams}`, { headers });
+        const countRes = await fetch(`${window.API_BASE || '/api'}/logs/count?${countParams}`, { 
+            headers,
+            credentials: 'include'  // Include cookies for authentication
+        });
         
         if (logsRes.ok && countRes.ok) {
             const logs = await logsRes.json();
@@ -503,8 +493,11 @@ function resetLogFilters() {
 // Load users
 async function loadUsers() {
     try {
-        const headers = getAuthHeaders();
-        const response = await fetch(`${window.API_BASE || '/api'}/users/`, { headers });
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
+        const response = await fetch(`${window.API_BASE || '/api'}/users/`, { 
+            headers,
+            credentials: 'include'  // Include cookies for authentication
+        });
         
         if (response.ok) {
             const users = await response.json();
@@ -547,8 +540,11 @@ async function loadUsers() {
 // Load customers for dropdown
 async function loadCustomersForUser() {
     try {
-        const headers = getAuthHeaders();
-        const response = await fetch(`${window.API_BASE || '/api'}/customers/`, { headers });
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
+        const response = await fetch(`${window.API_BASE || '/api'}/customers/`, { 
+            headers,
+            credentials: 'include'  // Include cookies for authentication
+        });
         const customers = await response.json();
         const select = document.getElementById('userCustomerId');
         if (!select) return;
@@ -590,10 +586,11 @@ async function createUser(event) {
     };
     
     try {
-        const headers = getAuthHeaders();
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
         const response = await fetch(`${window.API_BASE || '/api'}/users/`, {
             method: 'POST',
             headers,
+            credentials: 'include',  // Include cookies for authentication
             body: JSON.stringify(user)
         });
         
@@ -621,8 +618,11 @@ async function createUser(event) {
 // Edit user
 async function editUser(id) {
     try {
-        const headers = getAuthHeaders();
-        const response = await fetch(`${window.API_BASE || '/api'}/users/${id}`, { headers });
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
+        const response = await fetch(`${window.API_BASE || '/api'}/users/${id}`, { 
+            headers,
+            credentials: 'include'  // Include cookies for authentication
+        });
         const user = await response.json();
         
         document.getElementById('userId').value = user.id;
@@ -665,10 +665,11 @@ async function updateUser(event) {
     };
     
     try {
-        const headers = getAuthHeaders();
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
         const response = await fetch(`${window.API_BASE || '/api'}/users/${id}`, {
             method: 'PUT',
             headers,
+            credentials: 'include',  // Include cookies for authentication
             body: JSON.stringify(updateData)
         });
         
@@ -698,10 +699,11 @@ async function deleteUser(id) {
     if (!confirm('Are you sure you want to delete this user?')) return;
     
     try {
-        const headers = getAuthHeaders();
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
         const response = await fetch(`${window.API_BASE || '/api'}/users/${id}`, {
             method: 'DELETE',
-            headers
+            headers,
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (response.ok) {
@@ -743,7 +745,8 @@ async function loadPermissions() {
         const response = await fetch(`${window.API_BASE || '/api'}/permissions/`, {
             headers: {
                 'Authorization': `Bearer ${token}`
-            }
+            },
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (!response.ok) {
@@ -883,6 +886,7 @@ async function createNewRole() {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${token}`
             },
+            credentials: 'include',  // Include cookies for authentication
             body: JSON.stringify({
                 role: roleName,
                 permissions: defaultPermissions
@@ -1200,6 +1204,7 @@ async function saveSelectedRolePermissions() {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${token}`
             },
+            credentials: 'include',  // Include cookies for authentication
             body: JSON.stringify(requestBody)
         });
         
@@ -1234,12 +1239,12 @@ async function saveSelectedRolePermissions() {
 // ==================== Audit Trail Management ====================
 
 let auditTrailOffset = 0;
-const auditTrailLimit = 50;
+const auditTrailLimit = 100; // Increased limit to show more records
 let auditTrailTotal = 0;
 
 async function loadAuditTrail() {
     try {
-        const headers = getAuthHeaders();
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
         
         // Build query parameters
         const params = new URLSearchParams();
@@ -1253,15 +1258,23 @@ async function loadAuditTrail() {
         const endDate = document.getElementById('auditEndDate')?.value;
         const search = document.getElementById('auditSearch')?.value;
         
-        if (action) params.append('action', action);
-        if (resourceType) params.append('resource_type', resourceType);
-        if (status) params.append('status', status);
-        if (startDate) params.append('start_date', startDate + 'T00:00:00');
-        if (endDate) params.append('end_date', endDate + 'T23:59:59');
-        if (search) params.append('search', search);
+        // Only add filters if they have actual values (not "All" or empty)
+        if (action && action !== 'All Actions' && action !== '') params.append('action', action);
+        if (resourceType && resourceType !== 'All Resources' && resourceType !== '') params.append('resource_type', resourceType);
+        if (status && status !== 'All Status' && status !== '') params.append('status', status);
+        if (startDate && startDate.trim()) {
+            // HTML date input gives YYYY-MM-DD format, convert to ISO
+            params.append('start_date', startDate + 'T00:00:00');
+        }
+        if (endDate && endDate.trim()) {
+            // HTML date input gives YYYY-MM-DD format, convert to ISO
+            params.append('end_date', endDate + 'T23:59:59');
+        }
+        if (search && search.trim()) params.append('search', search.trim());
         
         const response = await fetch(`${window.API_BASE || '/api'}/audit/?${params.toString()}`, {
-            headers: headers
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (!response.ok) {
@@ -1281,7 +1294,8 @@ async function loadAuditTrail() {
         countParams.set('limit', '1');
         countParams.set('offset', '0');
         const countResponse = await fetch(`${window.API_BASE || '/api'}/audit/count?${countParams.toString()}`, {
-            headers: headers
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
         });
         if (countResponse.ok) {
             const countData = await countResponse.json();
@@ -1297,7 +1311,7 @@ async function loadAuditTrail() {
             tbody.innerHTML = '';
             
             if (auditTrails.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="9" class="loading">No audit trail records found</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="9" class="loading">No audit trail records found. Try clearing filters or check date range.</td></tr>';
                 return;
             }
             
@@ -1400,7 +1414,7 @@ function resetAuditFilters() {
 
 async function showAuditDetails(auditId) {
     try {
-        const headers = getAuthHeaders();
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
         
         // First, try to find the audit in the currently loaded table data
         // This avoids unnecessary API calls
@@ -1437,7 +1451,8 @@ async function showAuditDetails(auditId) {
         if (status) params.append('status', status);
         
         const response = await fetch(`${window.API_BASE || '/api'}/audit/?${params.toString()}`, {
-            headers: headers
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (!response.ok) {
@@ -1457,7 +1472,8 @@ async function showAuditDetails(auditId) {
         if (!audit) {
             // If not found in filtered results, try without any filters
             const allResponse = await fetch(`${window.API_BASE || '/api'}/audit/?limit=1000&offset=0`, {
-                headers: headers
+                headers: headers,
+                credentials: 'include'  // Include cookies for authentication
             });
             if (allResponse.ok) {
                 const allAudits = await allResponse.json();
@@ -1545,7 +1561,7 @@ function displayAuditDetailsModal(audit) {
 
 async function exportAuditTrail() {
     try {
-        const headers = getAuthHeaders();
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
         
         // Build query parameters (same as filter)
         const params = new URLSearchParams();
@@ -1567,7 +1583,8 @@ async function exportAuditTrail() {
         if (search) params.append('search', search);
         
         const response = await fetch(`${window.API_BASE || '/api'}/audit/?${params.toString()}`, {
-            headers: headers
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (!response.ok) {
@@ -1636,6 +1653,177 @@ window.resetAuditFilters = resetAuditFilters;
 window.showAuditDetails = showAuditDetails;
 window.exportAuditTrail = exportAuditTrail;
 
+// ==================== Background Jobs Management ====================
+
+async function loadJobs() {
+    try {
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
+        const response = await fetch(`${window.API_BASE || '/api'}/admin/jobs`, { 
+            headers,
+            credentials: 'include'  // Include cookies for authentication
+        });
+        
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        
+        const jobs = await response.json();
+        displayJobs(jobs);
+        updateJobStatistics(jobs);
+    } catch (error) {
+        console.error('Error loading jobs:', error);
+        showJobsAlert('Error loading jobs: ' + error.message, 'error');
+        const tbody = document.getElementById('jobsTableBody');
+        if (tbody) {
+            tbody.innerHTML = '<tr><td colspan="6" class="loading">Error loading jobs</td></tr>';
+        }
+    }
+}
+
+function displayJobs(jobs) {
+    const tbody = document.getElementById('jobsTableBody');
+    if (!tbody) return;
+    
+    if (jobs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 20px; color: #6c757d;">No jobs found</td></tr>';
+        return;
+    }
+    
+    tbody.innerHTML = '';
+    
+    // Sort by created_at (newest first)
+    jobs.sort((a, b) => {
+        const dateA = new Date(a.created_at || 0);
+        const dateB = new Date(b.created_at || 0);
+        return dateB - dateA;
+    });
+    
+    jobs.forEach(job => {
+        const row = document.createElement('tr');
+        
+        // Format function name (short)
+        const funcName = job.func_name || 'unknown';
+        const shortFuncName = funcName.split('.').pop() || funcName;
+        
+        // Format status with color
+        let statusBadge = '';
+        const status = job.status || 'unknown';
+        if (status === 'queued') {
+            statusBadge = '<span style="background: #4facfe; color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px;">Queued</span>';
+        } else if (status === 'started') {
+            statusBadge = '<span style="background: #ffc107; color: #000; padding: 4px 8px; border-radius: 4px; font-size: 11px;">Processing</span>';
+        } else if (status === 'finished') {
+            statusBadge = '<span style="background: #28a745; color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px;">Completed</span>';
+        } else if (status === 'failed') {
+            statusBadge = '<span style="background: #dc3545; color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px;">Failed</span>';
+        } else {
+            statusBadge = `<span style="background: #6c757d; color: white; padding: 4px 8px; border-radius: 4px; font-size: 11px;">${status}</span>`;
+        }
+        
+        // Format created date
+        const createdDate = job.created_at ? new Date(job.created_at).toLocaleString() : '-';
+        
+        // Format result (truncate if long)
+        let resultText = job.result || '-';
+        if (resultText && resultText.length > 50) {
+            resultText = resultText.substring(0, 50) + '...';
+        }
+        
+        // Format error (truncate if long)
+        let errorText = job.error || '-';
+        if (errorText && errorText.length > 50) {
+            errorText = errorText.substring(0, 50) + '...';
+        }
+        
+        row.innerHTML = `
+            <td style="padding: 8px; font-size: 11px; font-family: monospace;">${job.id.substring(0, 12)}...</td>
+            <td style="padding: 8px; font-size: 11px;">${shortFuncName}</td>
+            <td style="padding: 8px;">${statusBadge}</td>
+            <td style="padding: 8px; font-size: 11px; color: #6c757d;">${createdDate}</td>
+            <td style="padding: 8px; font-size: 11px; color: #28a745;">${resultText}</td>
+            <td style="padding: 8px; font-size: 11px; color: #dc3545;">${errorText}</td>
+        `;
+        tbody.appendChild(row);
+    });
+}
+
+function updateJobStatistics(jobs) {
+    const total = jobs.length;
+    const queued = jobs.filter(j => j.status === 'queued').length;
+    const completed = jobs.filter(j => j.status === 'finished').length;
+    const failed = jobs.filter(j => j.status === 'failed').length;
+    
+    const totalEl = document.getElementById('totalJobs');
+    const queuedEl = document.getElementById('queuedJobs');
+    const completedEl = document.getElementById('completedJobs');
+    const failedEl = document.getElementById('failedJobs');
+    
+    if (totalEl) totalEl.textContent = total;
+    if (queuedEl) queuedEl.textContent = queued;
+    if (completedEl) completedEl.textContent = completed;
+    if (failedEl) failedEl.textContent = failed;
+}
+
+async function clearCompletedJobs() {
+    if (!confirm('Are you sure you want to clear all completed jobs?')) {
+        return;
+    }
+    
+    try {
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
+        // Note: This endpoint doesn't exist yet, we'll need to implement it
+        // For now, just reload jobs
+        showJobsAlert('Feature coming soon: Clear completed jobs', 'info');
+        loadJobs();
+    } catch (error) {
+        console.error('Error clearing completed jobs:', error);
+        showJobsAlert('Error clearing completed jobs: ' + error.message, 'error');
+    }
+}
+
+async function clearAllJobs() {
+    if (!confirm('Are you sure you want to clear ALL jobs? This action cannot be undone.')) {
+        return;
+    }
+    
+    try {
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
+        const response = await fetch(`${window.API_BASE || '/api'}/admin/jobs`, {
+            method: 'DELETE',
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
+        });
+        
+        if (response.ok) {
+            showJobsAlert('All jobs cleared successfully', 'success');
+            loadJobs();
+        } else {
+            const error = await response.json();
+            showJobsAlert(error.detail || 'Error clearing jobs', 'error');
+        }
+    } catch (error) {
+        console.error('Error clearing all jobs:', error);
+        showJobsAlert('Error clearing jobs: ' + error.message, 'error');
+    }
+}
+
+function showJobsAlert(message, type = 'success') {
+    const alertDiv = document.getElementById('jobsAlert');
+    if (alertDiv) {
+        alertDiv.className = `alert alert-${type}`;
+        alertDiv.textContent = message;
+        alertDiv.style.display = 'block';
+        setTimeout(() => {
+            alertDiv.style.display = 'none';
+        }, 5000);
+    }
+}
+
+// Make functions globally accessible
+window.loadJobs = loadJobs;
+window.clearCompletedJobs = clearCompletedJobs;
+window.clearAllJobs = clearAllJobs;
+
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', function() {
     // Check admin access first
@@ -1663,5 +1851,217 @@ document.addEventListener('DOMContentLoaded', function() {
     if (userForm) {
         userForm.onsubmit = createUser;
     }
+    
+    // Load reports if reports tab is active
+    const reportsTab = document.getElementById('reportsTab');
+    if (reportsTab && reportsTab.classList.contains('active')) {
+        loadReports();
+    }
 });
+
+// ==================== Reports Management ====================
+
+let reportsData = [];
+
+async function loadReports() {
+    try {
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
+        const response = await fetch(`${window.API_BASE || '/api'}/reports-management/`, {
+            headers: headers
+        });
+        
+        if (!response.ok) {
+            throw new Error('Failed to load reports');
+        }
+        
+        reportsData = await response.json();
+        displayReports();
+    } catch (error) {
+        console.error('Error loading reports:', error);
+        showAlertInReports('Error loading reports: ' + error.message, 'error');
+    }
+}
+
+function displayReports() {
+    const container = document.getElementById('reportsContainer');
+    if (!container) return;
+    
+    if (reportsData.length === 0) {
+        container.innerHTML = '<div class="loading">No reports found. Click "Initialize Default Reports" to add reports.</div>';
+        return;
+    }
+    
+    container.innerHTML = '';
+    
+    reportsData.forEach(report => {
+        const reportCard = document.createElement('div');
+        reportCard.className = 'report-card';
+        reportCard.style.cssText = 'background: white; border: 1px solid #dee2e6; border-radius: 8px; padding: 15px;';
+        
+        // Get assignments for this report
+        const assignments = report.assignments || [];
+        const adminAssigned = assignments.find(a => a.role === 'admin')?.is_assigned || false;
+        const staffAssigned = assignments.find(a => a.role === 'staff')?.is_assigned || false;
+        const customerAssigned = assignments.find(a => a.role === 'customer')?.is_assigned || false;
+        
+        reportCard.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 12px;">
+                <div style="flex: 1;">
+                    <h4 style="margin: 0 0 5px 0; color: #333; font-size: 15px;">
+                        ${report.icon || '📊'} ${report.display_name}
+                    </h4>
+                    <p style="margin: 0; color: #6c757d; font-size: 12px;">${report.description || 'No description'}</p>
+                    <small style="color: #999; font-size: 11px;">${report.url}</small>
+                </div>
+                <div>
+                    <label style="display: flex; align-items: center; gap: 5px; font-size: 12px; color: #6c757d;">
+                        <input type="checkbox" ${report.is_active ? 'checked' : ''} 
+                               onchange="toggleReportActive(${report.id}, this.checked)"
+                               style="cursor: pointer;">
+                        Active
+                    </label>
+                </div>
+            </div>
+            
+            <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #e9ecef;">
+                <div style="font-size: 12px; font-weight: 600; margin-bottom: 10px; color: #495057;">Assign to Roles:</div>
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px;">
+                        <input type="checkbox" ${adminAssigned ? 'checked' : ''} 
+                               onchange="updateReportAssignment(${report.id}, 'admin', this.checked)"
+                               style="cursor: pointer;">
+                        <span style="color: #dc3545; font-weight: 500;">Admin</span>
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px;">
+                        <input type="checkbox" ${staffAssigned ? 'checked' : ''} 
+                               onchange="updateReportAssignment(${report.id}, 'staff', this.checked)"
+                               style="cursor: pointer;">
+                        <span style="color: #ffc107; font-weight: 500;">Staff</span>
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px;">
+                        <input type="checkbox" ${customerAssigned ? 'checked' : ''} 
+                               onchange="updateReportAssignment(${report.id}, 'customer', this.checked)"
+                               style="cursor: pointer;">
+                        <span style="color: #28a745; font-weight: 500;">Customer</span>
+                    </label>
+                </div>
+            </div>
+        `;
+        
+        container.appendChild(reportCard);
+    });
+}
+
+async function updateReportAssignment(reportId, role, isAssigned) {
+    try {
+        // Get current assignments for this report
+        const report = reportsData.find(r => r.id === reportId);
+        if (!report) return;
+        
+        const currentAssignments = report.assignments || [];
+        const currentRoles = currentAssignments
+            .filter(a => a.is_assigned)
+            .map(a => a.role);
+        
+        // Update the role in the list
+        let updatedRoles = [...currentRoles];
+        if (isAssigned) {
+            if (!updatedRoles.includes(role)) {
+                updatedRoles.push(role);
+            }
+        } else {
+            updatedRoles = updatedRoles.filter(r => r !== role);
+        }
+        
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
+        const response = await fetch(`${window.API_BASE || '/api'}/reports-management/assign`, {
+            method: 'POST',
+            headers: headers,
+            credentials: 'include',  // Include cookies for authentication
+            body: JSON.stringify({
+                assignments: [{
+                    report_id: reportId,
+                    roles: updatedRoles
+                }]
+            })
+        });
+        
+        if (!response.ok) {
+            throw new Error('Failed to update assignment');
+        }
+        
+        // Reload reports to reflect changes
+        await loadReports();
+        showAlertInReports('Report assignment updated successfully!', 'success');
+    } catch (error) {
+        console.error('Error updating assignment:', error);
+        showAlertInReports('Error updating assignment: ' + error.message, 'error');
+    }
+}
+
+async function toggleReportActive(reportId, isActive) {
+    try {
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
+        const response = await fetch(`${window.API_BASE || '/api'}/reports-management/${reportId}`, {
+            method: 'PUT',
+            headers: headers,
+            credentials: 'include',  // Include cookies for authentication
+            body: JSON.stringify({
+                is_active: isActive
+            })
+        });
+        
+        if (!response.ok) {
+            throw new Error('Failed to update report');
+        }
+        
+        showAlertInReports('Report updated successfully!', 'success');
+    } catch (error) {
+        console.error('Error updating report:', error);
+        showAlertInReports('Error updating report: ' + error.message, 'error');
+    }
+}
+
+async function initializeReports() {
+    if (!confirm('This will initialize default reports. Continue?')) {
+        return;
+    }
+    
+    try {
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' };
+        const response = await fetch(`${window.API_BASE || '/api'}/reports-management/initialize`, {
+            method: 'POST',
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
+        });
+        
+        if (!response.ok) {
+            throw new Error('Failed to initialize reports');
+        }
+        
+        showAlertInReports('Default reports initialized successfully!', 'success');
+        await loadReports();
+    } catch (error) {
+        console.error('Error initializing reports:', error);
+        showAlertInReports('Error initializing reports: ' + error.message, 'error');
+    }
+}
+
+function showAlertInReports(message, type) {
+    const alertDiv = document.getElementById('alertReports');
+    if (alertDiv) {
+        alertDiv.className = `alert alert-${type}`;
+        alertDiv.textContent = message;
+        alertDiv.style.display = 'block';
+        setTimeout(() => {
+            alertDiv.style.display = 'none';
+        }, 5000);
+    }
+}
+
+// Make functions globally accessible
+window.loadReports = loadReports;
+window.updateReportAssignment = updateReportAssignment;
+window.toggleReportActive = toggleReportActive;
+window.initializeReports = initializeReports;
 

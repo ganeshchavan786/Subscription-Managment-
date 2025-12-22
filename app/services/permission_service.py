@@ -102,7 +102,7 @@ def bulk_update_permissions(
         raise e
 
 def initialize_default_permissions(db: Session):
-    """Initialize default permissions for all roles"""
+    """Initialize default permissions for all roles - Manual system"""
     default_permissions = [
         # Admin - Full access
         {"role": "admin", "resource": "customers", "action": "view", "allowed": True},

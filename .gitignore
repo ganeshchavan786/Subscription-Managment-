@@ -68,6 +68,9 @@ docs/_build/
 *.temp
 .cache/
 
+# Uploads directory (for CSV imports)
+uploads/
+
 # Jupyter Notebook
 .ipynb_checkpoints
 

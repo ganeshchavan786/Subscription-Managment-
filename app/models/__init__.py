@@ -6,6 +6,7 @@ from .user import User
 from .log import Log
 from .permission import Permission
 from .audit_trail import AuditTrail
+from .report import Report, ReportAssignment
 
-__all__ = ["Customer", "Product", "Subscription", "EmailSettings", "User", "Log", "Permission", "AuditTrail"]
+__all__ = ["Customer", "Product", "Subscription", "EmailSettings", "User", "Log", "Permission", "AuditTrail", "Report", "ReportAssignment"]
 

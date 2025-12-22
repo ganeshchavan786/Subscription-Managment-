@@ -16,7 +16,9 @@ from app.services.auth_service import (
 from app.services.password_service import is_password_strong
 from app.services.log_service import create_log
 from app.utils.request_utils import get_client_ip
+from app.services.job_queue_service import enqueue_email_task
 from fastapi import Request
+from app.middleware.rate_limit import limiter, RATE_LIMITS
 import logging
 
 logger = logging.getLogger(__name__)
@@ -26,6 +28,7 @@ router = APIRouter(prefix="/api/auth", tags=["authentication"])
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
 @router.post("/register", response_model=UserResponse)
+@limiter.limit(RATE_LIMITS["register"])
 def register(user_data: UserCreate, request: Request, db: Session = Depends(get_db)):
     """Register new user"""
     ip_address = get_client_ip(request)
@@ -125,6 +128,32 @@ def register(user_data: UserCreate, request: Request, db: Session = Depends(get_
             details={"role": user_data.role, "customer_id": customer_id}
         )
         
+        # Queue welcome email in background
+        try:
+            # Get customer if linked
+            customer = None
+            if customer_id:
+                customer = db.query(Customer).filter(Customer.id == customer_id).first()
+            
+            # Queue welcome email
+            if customer:
+                job_id = enqueue_email_task(
+                    customer_id=customer.id,
+                    email_type='welcome',
+                    user_email=user.email,
+                    user_name=user.full_name,
+                    role=user.role
+                )
+                logger.info(f"Welcome email queued: job_id={job_id} for customer {customer.id}")
+            else:
+                # If no customer, still send welcome email with user info
+                # We'll need to create a dummy customer or modify the email task
+                # For now, skip if no customer
+                logger.info(f"No customer linked, skipping welcome email for {user.email}")
+        except Exception as e:
+            logger.error(f"Failed to queue welcome email: {str(e)}")
+            # Don't fail registration if email queueing fails
+        
         return user
     except Exception as e:
         logger.error(f"Error creating user: {str(e)}")
@@ -144,6 +173,7 @@ def register(user_data: UserCreate, request: Request, db: Session = Depends(get_
         )
 
 @router.post("/login", response_model=LoginResponse)
+@limiter.limit(RATE_LIMITS["login"])
 def login(login_data: LoginRequest, request: Request, db: Session = Depends(get_db)):
     """Login user"""
     from fastapi.responses import JSONResponse
@@ -255,9 +285,26 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
     return {"message": "Logged out successfully"}
 
 @router.get("/me", response_model=UserResponse)
-def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
-    """Get current logged in user"""
+def get_current_user(request: Request, db: Session = Depends(get_db)):
+    """Get current logged in user - checks both Authorization header and cookies"""
     from app.services.auth_service import verify_token
+    
+    # Try to get token from Authorization header first
+    token = None
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        token = auth_header.replace("Bearer ", "")
+    
+    # If no token in header, try to get from cookie
+    if not token:
+        token = request.cookies.get("access_token")
+    
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     
     payload = verify_token(token)
     if not payload:

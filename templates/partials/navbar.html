@@ -4,20 +4,22 @@
         <a href="/">Home</a>
         {% if is_logged_in or user %}
             <a href="/dashboard">Dashboard</a>
-            {# Admin and Staff can see Customers, Products, Subscriptions #}
-            {% if user_role == 'admin' or user_role == 'staff' %}
+            {# Show menus based on permissions, not just role #}
+            {% if has_permission('customers', 'view') %}
                 <a href="/customers">Customers</a>
+            {% endif %}
+            {% if has_permission('products', 'view') %}
                 <a href="/products">Products</a>
-                <a href="/subscriptions">Subscriptions</a>
-                <a href="/reports">Reports</a>
-                <a href="/advanced-reports">Advanced Reports</a>
-                <a href="/expiry-report">Expiry Report</a>
             {% endif %}
-            {# Customer can only see their subscriptions #}
-            {% if user_role == 'customer' %}
-                <a href="/subscriptions">My Subscriptions</a>
+            {% if has_permission('subscriptions', 'view') %}
+                <a href="/subscriptions">{% if user_role == 'customer' %}My Subscriptions{% else %}Subscriptions{% endif %}</a>
             {% endif %}
-            {# Admin only features - Now in Admin page tabs #}
+            {# Dynamic Reports Menu - Shows only assigned reports (excluding Advanced Reports - it's in Dashboard) #}
+            {% for report in user_reports %}
+                {% if report.name != 'advanced_reports' %}
+                    <a href="{{ report.url }}">{{ report.icon }} {{ report.display_name }}</a>
+                {% endif %}
+            {% endfor %}
         {% endif %}
         <span id="authNav">
             {% if is_logged_in or user %}
@@ -37,10 +39,16 @@
                     </button>
                     <div class="user-dropdown" id="userDropdown">
                         <a href="/profile" class="user-dropdown-item">Your profile</a>
-                        {% if user_role == 'admin' %}
+                        {% if has_permission('admin', 'view') %}
                             <a href="/admin" class="user-dropdown-item">Admin Dashboard</a>
+                        {% endif %}
+                        {% if has_permission('users', 'view') %}
                             <a href="/users" class="user-dropdown-item">Users Management</a>
+                        {% endif %}
+                        {% if has_permission('permissions', 'view') %}
                             <a href="/permissions" class="user-dropdown-item">Role Permissions</a>
+                        {% endif %}
+                        {% if has_permission('admin', 'view') %}
                             <a href="/admin" class="user-dropdown-item">Settings</a>
                         {% endif %}
                         <a href="#" onclick="logout(); return false;" class="user-dropdown-item signout">Sign out</a>

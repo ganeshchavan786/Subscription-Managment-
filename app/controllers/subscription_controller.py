@@ -13,6 +13,7 @@ from app.services.email_service import (
     send_cancellation_email,
     send_expiration_email
 )
+from app.services.job_queue_service import enqueue_email_task
 from app.services.log_service import create_log
 from app.services.audit_service import log_create, log_update, log_delete, log_custom_event
 from app.utils.request_utils import get_client_ip, get_user_agent
@@ -106,16 +107,17 @@ async def create_subscription_endpoint(
         message=f"Subscription created for customer '{customer.name}' - product '{product.name}'"
     )
     
-    # Send welcome email (non-blocking)
+    # Queue welcome email in background (non-blocking)
     try:
-        # Reload customer and product with relationships
-        db.refresh(db_subscription)
-        db.refresh(customer)
-        db.refresh(product)
-        await send_subscription_created_email(customer, db_subscription, product)
+        job_id = enqueue_email_task(
+            customer_id=customer.id,
+            email_type='subscription_created',
+            subscription_id=db_subscription.id
+        )
+        logger.info(f"Welcome email queued: job_id={job_id} for customer {customer.id}")
     except Exception as e:
-        logger.error(f"Failed to send subscription created email: {str(e)}")
-        # Don't fail subscription creation if email fails
+        logger.error(f"Failed to queue subscription created email: {str(e)}")
+        # Don't fail subscription creation if email queueing fails
     
     return db_subscription
 
@@ -206,52 +208,49 @@ async def update_subscription(
         message=f"Subscription #{subscription_id} updated"
     )
     
-    # Send email if status changed
+    # Queue email if status changed (non-blocking)
     if 'status' in update_data and old_status != db_subscription.status:
         try:
+            email_type = None
             if db_subscription.status == 'cancelled':
-                await send_cancellation_email(customer, db_subscription, product)
-                create_log(
-                    db=db,
-                    level="INFO",
-                    category="Email",
-                    action="Email Sent",
-                    message=f"Cancellation email sent to: {customer.email if customer else 'N/A'}",
-                    user_id=current_user.id,
-                    user_email=current_user.email,
-                    ip_address=ip_address,
-                    status="Success",
-                    details={"subscription_id": subscription_id}
-                )
+                email_type = 'cancellation'
             elif db_subscription.status == 'expired':
-                await send_expiration_email(customer, db_subscription, product)
+                email_type = 'expired'
+            
+            if email_type:
+                job_id = enqueue_email_task(
+                    customer_id=db_subscription.customer_id,
+                    email_type=email_type,
+                    subscription_id=subscription_id
+                )
+                logger.info(f"Status change email queued: job_id={job_id}, type={email_type}")
                 create_log(
                     db=db,
                     level="INFO",
                     category="Email",
-                    action="Email Sent",
-                    message=f"Expiration email sent to: {customer.email if customer else 'N/A'}",
+                    action="Email Queued",
+                    message=f"{email_type.capitalize()} email queued for: {customer.email if customer else 'N/A'}",
                     user_id=current_user.id,
                     user_email=current_user.email,
                     ip_address=ip_address,
                     status="Success",
-                    details={"subscription_id": subscription_id}
+                    details={"subscription_id": subscription_id, "job_id": job_id}
                 )
         except Exception as e:
-            logger.error(f"Failed to send status change email: {str(e)}")
+            logger.error(f"Failed to queue status change email: {str(e)}")
             create_log(
                 db=db,
                 level="WARNING",
                 category="Email",
-                action="Email Failed",
-                message=f"Failed to send status change email: {str(e)}",
-                user_id=user_id,
-                user_email=user_email,
+                action="Email Queue Failed",
+                message=f"Failed to queue status change email: {str(e)}",
+                user_id=current_user.id,
+                user_email=current_user.email,
                 ip_address=ip_address,
                 status="Failed",
                 details={"subscription_id": subscription_id, "error": str(e)}
             )
-            # Don't fail update if email fails
+            # Don't fail update if email queueing fails
     
     return db_subscription
 

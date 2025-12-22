@@ -1,51 +1,16 @@
 // Profile page functionality
 // API_BASE is available from app.js (loaded first) via window object
 
-// Helper functions - use localStorage directly to avoid recursion
-// Don't define getToken here - use window.getToken from auth.js or localStorage directly
-function getTokenLocal() {
-    // Use window.getToken if it exists and is different from this function
-    if (typeof window.getToken === 'function' && window.getToken !== getTokenLocal) {
-        return window.getToken();
-    }
-    // Otherwise use localStorage directly
-    return localStorage.getItem('access_token');
-}
-
-function removeTokenLocal() {
-    if (typeof window.removeToken === 'function' && window.removeToken !== removeTokenLocal) {
-        window.removeToken();
-    } else {
-        localStorage.removeItem('access_token');
-    }
-}
-
-// Get auth token
-function getAuthHeaders() {
-    const token = getTokenLocal();
-    if (!token) {
-        console.error('No token found');
-        return {
-            'Content-Type': 'application/json'
-        };
-    }
-    return {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-    };
-}
+// Use window.getAuthHeaders from app.js for consistent authentication
+// This handles both token-based and cookie-based authentication
 
 // Load user profile
 async function loadProfile() {
     try {
-        const token = getTokenLocal();
-        if (!token) {
-            window.location.href = '/login';
-            return;
-        }
-        
+        // Server handles authentication via cookies - no need to check token here
         const response = await fetch(`${window.API_BASE || '/api'}/auth/me`, {
-            headers: getAuthHeaders()
+            headers: window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' },
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (response.ok) {
@@ -78,7 +43,7 @@ async function loadProfile() {
             }
         } else {
             if (response.status === 401) {
-                removeTokenLocal();
+                // Server will redirect if not authenticated
                 window.location.href = '/login';
             } else {
                 const errorData = await response.json().catch(() => ({}));
@@ -95,7 +60,8 @@ async function loadProfile() {
 async function loadCustomerInfo(customerId) {
     try {
         const response = await fetch(`${window.API_BASE || '/api'}/customers/${customerId}`, {
-            headers: getAuthHeaders()
+            headers: window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' },
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (response.ok) {
@@ -130,7 +96,8 @@ async function updateProfile(event) {
     try {
         const response = await fetch(`${window.API_BASE || '/api'}/users/${userId}`, {
             method: 'PUT',
-            headers: getAuthHeaders(),
+            headers: window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' },
+            credentials: 'include',  // Include cookies for authentication
             body: JSON.stringify(updateData)
         });
         
@@ -181,7 +148,8 @@ async function changePassword(event) {
     try {
         const response = await fetch(`${window.API_BASE || '/api'}/users/${userId}/change-password`, {
             method: 'POST',
-            headers: getAuthHeaders(),
+            headers: window.getAuthHeaders ? window.getAuthHeaders() : { 'Content-Type': 'application/json' },
+            credentials: 'include',  // Include cookies for authentication
             body: JSON.stringify(passwordData)
         });
         
@@ -199,13 +167,8 @@ async function changePassword(event) {
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', function() {
-    // Check authentication
-    const token = getTokenLocal();
-    if (!token) {
-        window.location.href = '/login';
-        return;
-    }
-    
+    // Server handles authentication - no need to check token here
+    // If not authenticated, server will redirect to login
     loadProfile();
     const profileForm = document.getElementById('profileForm');
     const passwordForm = document.getElementById('passwordForm');

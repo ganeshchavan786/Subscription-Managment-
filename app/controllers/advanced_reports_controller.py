@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 from datetime import datetime, timedelta
 from typing import Optional
 from app.database import get_db
+from app.models.user import User
+from app.utils.permissions import get_current_user
 from app.services.reports_service import (
     calculate_mrr,
     calculate_arr,
@@ -22,6 +24,7 @@ from app.services.reports_service import (
     get_financial_years_list,
     get_monthwise_expiry_report
 )
+from app.services.job_queue_service import enqueue_report_task
 
 router = APIRouter(prefix="/api/reports/advanced", tags=["advanced-reports"])
 
@@ -190,10 +193,31 @@ def get_monthwise_expiry_report_endpoint(
     financial_year: Optional[str] = Query(None, description="Financial year (e.g., 2024-25)"),
     start_date: Optional[str] = Query(None, description="Start date in ISO format (YYYY-MM-DD)"),
     end_date: Optional[str] = Query(None, description="End date in ISO format (YYYY-MM-DD)"),
-    db: Session = Depends(get_db)
+    queue: bool = Query(False, description="Queue report generation in background"),
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user)
 ):
-    """Get Month-wise Expiry Report - Customer count per month"""
+    """Get Month-wise Expiry Report - Customer count per month - Can be queued for background generation"""
     try:
+        # If queue is True, queue the report generation
+        if queue:
+            user_id = current_user.id if current_user else None
+            job_id = enqueue_report_task(
+                report_type='expiry',
+                params={
+                    'financial_year': financial_year,
+                    'start_date': start_date,
+                    'end_date': end_date
+                },
+                user_id=user_id
+            )
+            return {
+                "job_id": job_id,
+                "status": "queued",
+                "message": "Report generation queued. Use /api/reports/advanced/status/{job_id} to check status."
+            }
+        
+        # Otherwise, generate synchronously (existing behavior)
         start = datetime.fromisoformat(start_date) if start_date else None
         end = datetime.fromisoformat(end_date) if end_date else None
         result = get_monthwise_expiry_report(db, financial_year, start, end)
@@ -220,10 +244,30 @@ def get_product_performance_report(db: Session = Depends(get_db)):
 def get_all_reports_summary(
     start_date: Optional[str] = Query(None, description="Start date in ISO format (YYYY-MM-DD)"),
     end_date: Optional[str] = Query(None, description="End date in ISO format (YYYY-MM-DD)"),
-    db: Session = Depends(get_db)
+    queue: bool = Query(False, description="Queue report generation in background"),
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user)
 ):
-    """Get summary of all key metrics"""
+    """Get summary of all key metrics - Can be queued for background generation"""
     try:
+        # If queue is True, queue the report generation
+        if queue:
+            user_id = current_user.id if current_user else None
+            job_id = enqueue_report_task(
+                report_type='summary',
+                params={
+                    'start_date': start_date,
+                    'end_date': end_date
+                },
+                user_id=user_id
+            )
+            return {
+                "job_id": job_id,
+                "status": "queued",
+                "message": "Report generation queued. Use /api/reports/advanced/status/{job_id} to check status."
+            }
+        
+        # Otherwise, generate synchronously (existing behavior)
         # Default to last 30 days if not provided
         if not end_date:
             end_date_obj = datetime.utcnow()
@@ -260,4 +304,52 @@ def get_all_reports_summary(
         return summary
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error getting summary: {str(e)}")
+
+@router.get("/status/{job_id}")
+def get_report_status(
+    job_id: str,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user)
+):
+    """Get report generation status and result"""
+    try:
+        from app.services.job_queue_service import get_job_status
+        import json
+        from redis import Redis
+        
+        # Get job status
+        job = get_job_status(job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail="Job not found")
+        
+        response = {
+            "job_id": job_id,
+            "status": job.get("status", "unknown"),
+            "created_at": job.get("created_at"),
+            "result": job.get("result"),
+            "error": job.get("error")
+        }
+        
+        # If job is finished, try to get the actual report result from Redis
+        if job.get("status") == "finished":
+            user_id = current_user.id if current_user else "anonymous"
+            redis_conn = Redis(host='localhost', port=6379, db=0, decode_responses=False)
+            
+            # Try to find the result key (could be summary or expiry)
+            for report_type in ['summary', 'expiry']:
+                result_key = f"report_result:{report_type}:{user_id}"
+                result_data = redis_conn.get(result_key)
+                if result_data:
+                    try:
+                        report_result = json.loads(result_data)
+                        response["report_data"] = report_result
+                        break
+                    except:
+                        pass
+        
+        return response
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error getting report status: {str(e)}")
 

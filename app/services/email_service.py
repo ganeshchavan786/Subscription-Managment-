@@ -216,3 +216,33 @@ async def send_expiration_email(
         template_data=template_data
     )
 
+async def send_welcome_email(
+    customer: Customer,
+    user_email: str = None,
+    user_name: str = None,
+    role: str = None
+) -> bool:
+    """Send welcome email to new user/customer"""
+    template_data = {
+        'customer_name': customer.name if customer else user_name,
+        'customer_email': customer.email if customer else user_email,
+        'user_name': user_name or (customer.name if customer else 'User'),
+        'role': role or 'customer'
+    }
+    
+    subject = "Welcome to Subscription SaaS!"
+    
+    # Use customer email if available, otherwise user email
+    to_email = customer.email if customer else user_email
+    
+    if not to_email:
+        logger.warning("No email address provided for welcome email")
+        return False
+    
+    return await send_email(
+        to_email=to_email,
+        subject=subject,
+        template_name="welcome.html",
+        template_data=template_data
+    )
+

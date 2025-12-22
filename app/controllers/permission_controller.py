@@ -80,6 +80,8 @@ def bulk_update_permissions_endpoint(
             permissions=update_data.permissions
         )
         
+        user_agent = get_user_agent(request)
+        
         # Log permission update
         try:
             create_log(
@@ -95,6 +97,24 @@ def bulk_update_permissions_endpoint(
                 details={
                     "role": update_data.role,
                     "permissions_count": len(update_data.permissions)
+                }
+            )
+            
+            # Audit trail logging
+            log_custom_event(
+                db=db,
+                user_id=current_user.id,
+                user_email=current_user.email,
+                action="UPDATE",
+                resource_type="Permission",
+                resource_id=None,
+                message=f"Permissions updated for role: {update_data.role}",
+                ip_address=ip_address,
+                user_agent=user_agent,
+                details={
+                    "role": update_data.role,
+                    "permissions_count": len(update_data.permissions),
+                    "permissions": update_data.permissions
                 }
             )
         except Exception as log_error:

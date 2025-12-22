@@ -11,6 +11,10 @@ from app.controllers.auth_controller import oauth2_scheme
 from app.services.auth_service import verify_token, get_user_by_email
 from app.utils.permissions import require_admin_or_staff, get_current_user
 from app.models.user import User
+from app.services.job_queue_service import enqueue_email_task
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/customers", tags=["customers"])
 
@@ -85,6 +89,21 @@ def create_customer(
         user_agent=user_agent,
         message=f"Customer '{customer.name}' created"
     )
+    
+    # Queue welcome email in background (if customer has email)
+    try:
+        if db_customer.email:
+            job_id = enqueue_email_task(
+                customer_id=db_customer.id,
+                email_type='welcome',
+                user_email=db_customer.email,
+                user_name=db_customer.name,
+                role='customer'
+            )
+            logger.info(f"Welcome email queued: job_id={job_id} for customer {db_customer.id}")
+    except Exception as e:
+        logger.error(f"Failed to queue welcome email: {str(e)}")
+        # Don't fail customer creation if email queueing fails
     
     return db_customer
 

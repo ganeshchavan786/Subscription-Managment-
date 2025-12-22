@@ -101,8 +101,8 @@ window.isLoggedIn = function() {
 window.getAuthHeaders = function() {
     const token = window.getToken();
     if (!token) {
-        // If no token, return headers without Authorization, but log a warning
-        console.warn("No authentication token found. API requests might fail.");
+        // If no token in localStorage, cookies will be used via credentials: 'include'
+        // This is normal when using cookie-based authentication
         return { 'Content-Type': 'application/json' };
     }
     return {
@@ -161,11 +161,12 @@ function canEditDelete() {
 // Customer Management
 async function loadCustomers() {
     try {
-        const token = window.getToken ? window.getToken() : localStorage.getItem('access_token');
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : {
+            'Authorization': `Bearer ${window.getToken ? window.getToken() : localStorage.getItem('access_token')}`
+        };
         const response = await fetch(`${API_BASE}/customers/`, {
-            headers: {
-                'Authorization': `Bearer ${token}`
-            }
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (!response.ok) {
@@ -213,10 +214,12 @@ async function createCustomer(event) {
     };
     
     try {
+        const headers = window.getAuthHeaders();
         const response = await fetch(`${API_BASE}/customers/`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(customer)
+            headers: headers,
+            body: JSON.stringify(customer),
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (response.ok) {
@@ -224,6 +227,10 @@ async function createCustomer(event) {
             closeModal('customerModal');
             loadCustomers();
         } else {
+            if (response.status === 401) {
+                showAlert('Unauthorized. Please login again.', 'error');
+                return;
+            }
             const error = await response.json();
             showAlert(error.detail || 'Error creating customer', 'error');
         }
@@ -236,7 +243,8 @@ async function editCustomer(id) {
     try {
         const headers = window.getAuthHeaders();
         const response = await fetch(`${API_BASE}/customers/${id}`, {
-            headers: headers
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (!response.ok) {
@@ -280,7 +288,8 @@ async function updateCustomer(event) {
         const response = await fetch(`${API_BASE}/customers/${id}`, {
             method: 'PUT',
             headers: headers,
-            body: JSON.stringify(customer)
+            body: JSON.stringify(customer),
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (response.ok) {
@@ -303,7 +312,8 @@ async function deleteCustomer(id) {
         const headers = window.getAuthHeaders();
         const response = await fetch(`${API_BASE}/customers/${id}`, {
             method: 'DELETE',
-            headers: headers
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (response.ok) {
@@ -320,7 +330,13 @@ async function deleteCustomer(id) {
 // Product Management
 async function loadProducts() {
     try {
-        const response = await fetch(`${API_BASE}/products/`);
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : {
+            'Authorization': `Bearer ${window.getToken ? window.getToken() : localStorage.getItem('access_token')}`
+        };
+        const response = await fetch(`${API_BASE}/products/`, {
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
+        });
         const products = await response.json();
         const tbody = document.getElementById('productsTableBody');
         tbody.innerHTML = '';
@@ -357,10 +373,12 @@ async function createProduct(event) {
     };
     
     try {
+        const headers = window.getAuthHeaders();
         const response = await fetch(`${API_BASE}/products/`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(product)
+            headers: headers,
+            body: JSON.stringify(product),
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (response.ok) {
@@ -378,7 +396,13 @@ async function createProduct(event) {
 
 async function editProduct(id) {
     try {
-        const response = await fetch(`${API_BASE}/products/${id}`);
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : {
+            'Authorization': `Bearer ${window.getToken ? window.getToken() : localStorage.getItem('access_token')}`
+        };
+        const response = await fetch(`${API_BASE}/products/${id}`, {
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
+        });
         const product = await response.json();
         
         document.getElementById('productId').value = product.id;
@@ -408,10 +432,12 @@ async function updateProduct(event) {
     };
     
     try {
+        const headers = window.getAuthHeaders();
         const response = await fetch(`${API_BASE}/products/${id}`, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(product)
+            headers: headers,
+            body: JSON.stringify(product),
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (response.ok) {
@@ -431,15 +457,19 @@ async function deleteProduct(id) {
     if (!confirm('Are you sure you want to delete this product?')) return;
     
     try {
+        const headers = window.getAuthHeaders();
         const response = await fetch(`${API_BASE}/products/${id}`, {
-            method: 'DELETE'
+            method: 'DELETE',
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (response.ok) {
             showAlert('Product deleted successfully!');
             loadProducts();
         } else {
-            showAlert('Error deleting product', 'error');
+            const error = await response.json().catch(() => ({}));
+            showAlert(error.detail || 'Error deleting product', 'error');
         }
     } catch (error) {
         showAlert('Error deleting product: ' + error.message, 'error');
@@ -449,11 +479,12 @@ async function deleteProduct(id) {
 // Subscription Management
 async function loadSubscriptions() {
     try {
-        const token = window.getToken ? window.getToken() : localStorage.getItem('access_token');
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : {
+            'Authorization': `Bearer ${window.getToken ? window.getToken() : localStorage.getItem('access_token')}`
+        };
         const response = await fetch(`${API_BASE}/subscriptions/`, {
-            headers: {
-                'Authorization': `Bearer ${token}`
-            }
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (!response.ok) {
@@ -500,11 +531,12 @@ async function loadSubscriptions() {
 
 async function loadCustomersForSubscription() {
     try {
-        const token = window.getToken ? window.getToken() : localStorage.getItem('access_token');
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : {
+            'Authorization': `Bearer ${window.getToken ? window.getToken() : localStorage.getItem('access_token')}`
+        };
         const response = await fetch(`${API_BASE}/customers/`, {
-            headers: {
-                'Authorization': `Bearer ${token}`
-            }
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
         });
         if (!response.ok) {
             if (response.status === 401) {
@@ -529,11 +561,12 @@ async function loadCustomersForSubscription() {
 
 async function loadProductsForSubscription() {
     try {
-        const token = window.getToken ? window.getToken() : localStorage.getItem('access_token');
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : {
+            'Authorization': `Bearer ${window.getToken ? window.getToken() : localStorage.getItem('access_token')}`
+        };
         const response = await fetch(`${API_BASE}/products/`, {
-            headers: {
-                'Authorization': `Bearer ${token}`
-            }
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
         });
         if (!response.ok) {
             if (response.status === 401) {
@@ -575,7 +608,8 @@ async function createSubscription(event) {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${token}`
             },
-            body: JSON.stringify(subscription)
+            body: JSON.stringify(subscription),
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (response.ok) {
@@ -593,7 +627,13 @@ async function createSubscription(event) {
 
 async function editSubscription(id) {
     try {
-        const response = await fetch(`${API_BASE}/subscriptions/${id}`);
+        const headers = window.getAuthHeaders ? window.getAuthHeaders() : {
+            'Authorization': `Bearer ${window.getToken ? window.getToken() : localStorage.getItem('access_token')}`
+        };
+        const response = await fetch(`${API_BASE}/subscriptions/${id}`, {
+            headers: headers,
+            credentials: 'include'  // Include cookies for authentication
+        });
         const subscription = await response.json();
         
         document.getElementById('subscriptionId').value = subscription.id;
@@ -641,7 +681,8 @@ async function updateSubscription(event) {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${token}`
             },
-            body: JSON.stringify(subscription)
+            body: JSON.stringify(subscription),
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (response.ok) {
@@ -669,7 +710,8 @@ async function deleteSubscription(id) {
             method: 'DELETE',
             headers: {
                 'Authorization': `Bearer ${token}`
-            }
+            },
+            credentials: 'include'  // Include cookies for authentication
         });
         
         if (response.ok) {
@@ -814,15 +856,14 @@ function checkAuthAndRedirect() {
     const adminPaths = ['/admin', '/users'];
     
     if (protectedPaths.includes(path)) {
-        const isLoggedIn = window.isLoggedIn ? window.isLoggedIn() : false;
+        // Server-side authentication is handled via cookies
+        // If user is not authenticated, server will redirect to login
+        // Only check localStorage token for API calls, not for page redirects
+        // This prevents redirect loops when server has authenticated via cookies
+        
         const userRole = window.userRole || null;
         
-        if (!isLoggedIn) {
-            window.location.href = '/login?redirect=' + encodeURIComponent(path);
-            return false;
-        }
-        
-        // Check admin access
+        // Check admin access only (server handles authentication redirect)
         if (adminPaths.includes(path) && userRole !== 'admin') {
             window.location.href = '/dashboard';
             return false;

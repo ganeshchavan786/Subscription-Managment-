@@ -3,9 +3,22 @@
 
 // Get auth token
 function getAuthHeaders() {
-    const token = window.getToken ? window.getToken() : localStorage.getItem('access_token');
+    // Try to get token from localStorage first (set by login)
+    let token = window.getToken ? window.getToken() : localStorage.getItem('access_token');
+    
+    // If token not in localStorage, try to get from cookie (for server-side auth)
+    // Note: JavaScript can't read httponly cookies, so we rely on localStorage
+    // If token is missing, the request will still send cookies via credentials: 'include'
+    // and server should handle it, but oauth2_scheme expects Authorization header
+    
+    // For now, return headers with or without token
+    // Server's oauth2_scheme will check Authorization header first
+    // If that fails, we need to ensure token is in localStorage after login
     if (!token) {
-        return { 'Content-Type': 'application/json' };
+        // Token not found - this might cause 401, but cookies will still be sent
+        return { 
+            'Content-Type': 'application/json'
+        };
     }
     return {
         'Content-Type': 'application/json',
@@ -30,28 +43,68 @@ async function loadFinancialYears() {
     const headers = getAuthHeaders();
     
     try {
-        const res = await fetch(`${window.API_BASE || '/api'}/reports/advanced/billing/financial-years`, { headers });
+        const res = await fetch(`${window.API_BASE || '/api'}/reports/advanced/billing/financial-years`, { 
+            headers,
+            credentials: 'include'  // Include cookies for authentication
+        });
         if (res.ok) {
             const data = await res.json();
             const select = document.getElementById('financialYear');
             
             if (!select) return;
             
-            // Clear existing options except first two (Select and Current FY)
-            while (select.children.length > 2) {
+            // Clear existing options except first one (Select Financial Year)
+            while (select.children.length > 1) {
                 select.removeChild(select.lastChild);
             }
             
-            // Add financial years
+            // Add "Current FY" option
+            const currentOption = document.createElement('option');
+            currentOption.value = 'current';
+            currentOption.textContent = 'Current FY';
+            select.appendChild(currentOption);
+            
+            // Add financial years from API (includes past 3, current, future 3)
             data.financial_years.forEach(fy => {
                 const option = document.createElement('option');
                 option.value = fy;
                 option.textContent = `FY ${fy}`;
                 select.appendChild(option);
             });
+            
+            // Return promise for chaining
+            return Promise.resolve();
         }
     } catch (error) {
         console.error('Error loading financial years:', error);
+        // Fallback: Generate years manually if API fails
+        generateFinancialYearsFallback();
+        return Promise.resolve();
+    }
+}
+
+// Fallback function to generate financial years if API fails
+function generateFinancialYearsFallback() {
+    const select = document.getElementById('financialYear');
+    if (!select) return;
+    
+    const today = new Date();
+    const currentYear = today.getFullYear();
+    const currentMonth = today.getMonth() + 1; // JavaScript months are 0-indexed
+    
+    // Determine current financial year start
+    const currentFyStart = currentMonth >= 4 ? currentYear : currentYear - 1;
+    
+    // Generate past 3, current, and future 3 years (total 7 years)
+    for (let i = -3; i <= 3; i++) {
+        const fyStart = currentFyStart + i;
+        const fyEnd = fyStart + 1;
+        const fy = `${fyStart}-${String(fyEnd).slice(-2)}`;
+        
+        const option = document.createElement('option');
+        option.value = fy;
+        option.textContent = `FY ${fy}`;
+        select.appendChild(option);
     }
 }
 
@@ -86,7 +139,10 @@ async function loadReport() {
     url += params.join('&');
     
     try {
-        const res = await fetch(url, { headers });
+        const res = await fetch(url, { 
+            headers,
+            credentials: 'include'  // Include cookies for authentication
+        });
         if (res.ok) {
             const data = await res.json();
             displayReport(data);
@@ -106,10 +162,72 @@ async function loadReport() {
 
 // Display report
 function displayReport(data) {
+    // Show period info section
+    const periodInfo = document.getElementById('reportPeriodInfo');
+    if (periodInfo) {
+        periodInfo.style.display = 'block';
+    }
+    
+    // Format and display period
+    let periodText = '-';
+    if (data.start_date && data.end_date) {
+        const startDate = new Date(data.start_date);
+        const endDate = new Date(data.end_date);
+        const startFormatted = startDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+        const endFormatted = endDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+        periodText = `${startFormatted} to ${endFormatted}`;
+    } else if (data.financial_year) {
+        // If financial year, show FY range
+        if (data.financial_year === 'current') {
+            const today = new Date();
+            const currentYear = today.getFullYear();
+            const currentMonth = today.getMonth() + 1;
+            const fyStart = currentMonth >= 4 ? currentYear : currentYear - 1;
+            periodText = `FY ${fyStart}-${String(fyStart + 1).slice(-2)} (1 Apr ${fyStart} to 31 Mar ${fyStart + 1})`;
+        } else {
+            const fyParts = data.financial_year.split('-');
+            if (fyParts.length === 2) {
+                const fyStart = parseInt(fyParts[0]);
+                periodText = `FY ${data.financial_year} (1 Apr ${fyStart} to 31 Mar ${fyStart + 1})`;
+            } else {
+                periodText = `FY ${data.financial_year}`;
+            }
+        }
+    }
+    
+    const periodDisplay = document.getElementById('periodDisplay');
+    if (periodDisplay) {
+        periodDisplay.textContent = periodText;
+    }
+    
     // Update summary cards
     document.getElementById('totalCustomers').textContent = data.total_customers || 0;
     document.getElementById('totalRevenue').textContent = formatCurrency(data.total_revenue_lost || 0);
-    document.getElementById('financialYearDisplay').textContent = data.financial_year || '-';
+    
+    const fyDisplay = document.getElementById('financialYearDisplay');
+    if (fyDisplay) {
+        if (data.financial_year === 'current') {
+            const today = new Date();
+            const currentYear = today.getFullYear();
+            const currentMonth = today.getMonth() + 1;
+            const fyStart = currentMonth >= 4 ? currentYear : currentYear - 1;
+            fyDisplay.textContent = `FY ${fyStart}-${String(fyStart + 1).slice(-2)}`;
+        } else {
+            fyDisplay.textContent = data.financial_year ? `FY ${data.financial_year}` : '-';
+        }
+    }
+    
+    // Calculate total subscriptions
+    let totalSubs = 0;
+    if (data.monthwise_data) {
+        data.monthwise_data.forEach(month => {
+            totalSubs += month.customer_count || 0;
+        });
+    }
+    const totalSubsEl = document.getElementById('totalSubscriptions');
+    if (totalSubsEl) {
+        totalSubsEl.textContent = totalSubs;
+    }
     
     // Build month-wise table
     let tableHTML = `

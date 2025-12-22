@@ -2,6 +2,9 @@
 Import Controller
 Handles file upload and import operations
 """
+import os
+import uuid
+from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request
 from sqlalchemy.orm import Session
 from app.database import get_db
@@ -11,10 +14,18 @@ from app.services.import_service import (
     import_products,
     import_subscriptions
 )
+from app.services.job_queue_service import enqueue_csv_import_task
 from app.services.log_service import create_log
 from app.utils.request_utils import get_client_ip
 from app.controllers.auth_controller import oauth2_scheme
 from app.services.auth_service import verify_token, get_user_by_email
+import logging
+
+logger = logging.getLogger(__name__)
+
+# Create uploads directory if it doesn't exist
+UPLOADS_DIR = Path("uploads")
+UPLOADS_DIR.mkdir(exist_ok=True)
 
 router = APIRouter(prefix="/api/import", tags=["import"])
 
@@ -40,7 +51,7 @@ async def import_customers_endpoint(
     file: UploadFile = File(...),
     db: Session = Depends(get_db)
 ):
-    """Import customers from CSV file"""
+    """Import customers from CSV file - Queued in background"""
     ip_address = get_client_ip(request) if request else "unknown"
     user = get_current_user_from_request(request, db) if request else None
     
@@ -48,65 +59,67 @@ async def import_customers_endpoint(
     if not file.filename.endswith('.csv'):
         raise HTTPException(status_code=400, detail="Only CSV files are supported")
     
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    
     try:
         # Read file content
         file_content = await file.read()
         
-        # Parse CSV
-        rows = parse_csv_file(file_content)
+        # Quick validation - check if file is empty
+        if len(file_content) == 0:
+            raise HTTPException(status_code=400, detail="CSV file is empty")
         
-        if not rows:
-            raise HTTPException(status_code=400, detail="CSV file is empty or invalid")
+        # Save file temporarily for background processing
+        file_id = str(uuid.uuid4())
+        file_path = UPLOADS_DIR / f"import_{file_id}_{file.filename}"
         
-        # Import customers
-        result = import_customers(
-            db=db,
-            rows=rows,
-            user_id=user.id if user else None,
-            user_email=user.email if user else None
-        )
+        with open(file_path, 'wb') as f:
+            f.write(file_content)
         
-        # Log import operation
-        create_log(
-            db=db,
-            level="INFO" if result['error_count'] == 0 else "WARNING",
-            category="User Activity",
-            action="Customers Import",
-            message=f"Imported {result['success_count']} customers, {result['error_count']} errors",
-            user_id=user.id if user else None,
-            user_email=user.email if user else None,
-            ip_address=ip_address,
-            status="Success" if result['error_count'] == 0 else "Partial",
-            details={
-                'filename': file.filename,
-                'total_rows': len(rows),
-                'success_count': result['success_count'],
-                'error_count': result['error_count'],
-                'errors': result['errors'][:10]  # Limit to first 10 errors for log
+        # Queue import job in background
+        try:
+            job_id = enqueue_csv_import_task(
+                file_path=str(file_path),
+                import_type='customers',
+                user_id=user.id
+            )
+            
+            # Log import queued
+            create_log(
+                db=db,
+                level="INFO",
+                category="User Activity",
+                action="Customers Import Queued",
+                message=f"CSV import queued: {file.filename}",
+                user_id=user.id,
+                user_email=user.email,
+                ip_address=ip_address,
+                status="Queued",
+                details={
+                    'filename': file.filename,
+                    'job_id': job_id,
+                    'file_path': str(file_path)
+                }
+            )
+            
+            return {
+                "message": "Import queued successfully. Processing in background...",
+                "job_id": job_id,
+                "status": "queued",
+                "filename": file.filename
             }
-        )
-        
-        return {
-            "message": f"Import completed: {result['success_count']} successful, {result['error_count']} errors",
-            "success_count": result['success_count'],
-            "error_count": result['error_count'],
-            "total_rows": len(rows),
-            "errors": result['errors']
-        }
-    except ValueError as e:
-        create_log(
-            db=db,
-            level="ERROR",
-            category="User Activity",
-            action="Customers Import Failed",
-            message=f"Import failed: {str(e)}",
-            user_id=user.id if user else None,
-            user_email=user.email if user else None,
-            ip_address=ip_address,
-            status="Failed",
-            details={'filename': file.filename, 'error': str(e)}
-        )
-        raise HTTPException(status_code=400, detail=str(e))
+        except Exception as e:
+            # Clean up file if queueing fails
+            try:
+                if os.path.exists(file_path):
+                    os.remove(file_path)
+            except:
+                pass
+            raise HTTPException(status_code=500, detail=f"Failed to queue import: {str(e)}")
+            
+    except HTTPException:
+        raise
     except Exception as e:
         create_log(
             db=db,
@@ -129,7 +142,7 @@ async def import_products_endpoint(
     file: UploadFile = File(...),
     db: Session = Depends(get_db)
 ):
-    """Import products from CSV file"""
+    """Import products from CSV file - Queued in background"""
     ip_address = get_client_ip(request) if request else "unknown"
     user = get_current_user_from_request(request, db) if request else None
     
@@ -137,65 +150,66 @@ async def import_products_endpoint(
     if not file.filename.endswith('.csv'):
         raise HTTPException(status_code=400, detail="Only CSV files are supported")
     
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    
     try:
         # Read file content
         file_content = await file.read()
         
-        # Parse CSV
-        rows = parse_csv_file(file_content)
+        # Quick validation
+        if len(file_content) == 0:
+            raise HTTPException(status_code=400, detail="CSV file is empty")
         
-        if not rows:
-            raise HTTPException(status_code=400, detail="CSV file is empty or invalid")
+        # Save file temporarily
+        file_id = str(uuid.uuid4())
+        file_path = UPLOADS_DIR / f"import_{file_id}_{file.filename}"
         
-        # Import products
-        result = import_products(
-            db=db,
-            rows=rows,
-            user_id=user.id if user else None,
-            user_email=user.email if user else None
-        )
+        with open(file_path, 'wb') as f:
+            f.write(file_content)
         
-        # Log import operation
-        create_log(
-            db=db,
-            level="INFO" if result['error_count'] == 0 else "WARNING",
-            category="User Activity",
-            action="Products Import",
-            message=f"Imported {result['success_count']} products, {result['error_count']} errors",
-            user_id=user.id if user else None,
-            user_email=user.email if user else None,
-            ip_address=ip_address,
-            status="Success" if result['error_count'] == 0 else "Partial",
-            details={
-                'filename': file.filename,
-                'total_rows': len(rows),
-                'success_count': result['success_count'],
-                'error_count': result['error_count'],
-                'errors': result['errors'][:10]
+        # Queue import job
+        try:
+            job_id = enqueue_csv_import_task(
+                file_path=str(file_path),
+                import_type='products',
+                user_id=user.id
+            )
+            
+            create_log(
+                db=db,
+                level="INFO",
+                category="User Activity",
+                action="Products Import Queued",
+                message=f"CSV import queued: {file.filename}",
+                user_id=user.id,
+                user_email=user.email,
+                ip_address=ip_address,
+                status="Queued",
+                details={
+                    'filename': file.filename,
+                    'job_id': job_id,
+                    'file_path': str(file_path)
+                }
+            )
+            
+            return {
+                "message": "Import queued successfully. Processing in background...",
+                "job_id": job_id,
+                "status": "queued",
+                "filename": file.filename
             }
-        )
-        
-        return {
-            "message": f"Import completed: {result['success_count']} successful, {result['error_count']} errors",
-            "success_count": result['success_count'],
-            "error_count": result['error_count'],
-            "total_rows": len(rows),
-            "errors": result['errors']
-        }
-    except ValueError as e:
-        create_log(
-            db=db,
-            level="ERROR",
-            category="User Activity",
-            action="Products Import Failed",
-            message=f"Import failed: {str(e)}",
-            user_id=user.id if user else None,
-            user_email=user.email if user else None,
-            ip_address=ip_address,
-            status="Failed",
-            details={'filename': file.filename, 'error': str(e)}
-        )
-        raise HTTPException(status_code=400, detail=str(e))
+        except Exception as e:
+            # Clean up file if queueing fails
+            try:
+                if os.path.exists(file_path):
+                    os.remove(file_path)
+            except:
+                pass
+            raise HTTPException(status_code=500, detail=f"Failed to queue import: {str(e)}")
+            
+    except HTTPException:
+        raise
     except Exception as e:
         create_log(
             db=db,
@@ -218,7 +232,7 @@ async def import_subscriptions_endpoint(
     file: UploadFile = File(...),
     db: Session = Depends(get_db)
 ):
-    """Import subscriptions from CSV file"""
+    """Import subscriptions from CSV file - Queued in background"""
     ip_address = get_client_ip(request) if request else "unknown"
     user = get_current_user_from_request(request, db) if request else None
     
@@ -226,65 +240,66 @@ async def import_subscriptions_endpoint(
     if not file.filename.endswith('.csv'):
         raise HTTPException(status_code=400, detail="Only CSV files are supported")
     
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    
     try:
         # Read file content
         file_content = await file.read()
         
-        # Parse CSV
-        rows = parse_csv_file(file_content)
+        # Quick validation
+        if len(file_content) == 0:
+            raise HTTPException(status_code=400, detail="CSV file is empty")
         
-        if not rows:
-            raise HTTPException(status_code=400, detail="CSV file is empty or invalid")
+        # Save file temporarily
+        file_id = str(uuid.uuid4())
+        file_path = UPLOADS_DIR / f"import_{file_id}_{file.filename}"
         
-        # Import subscriptions
-        result = import_subscriptions(
-            db=db,
-            rows=rows,
-            user_id=user.id if user else None,
-            user_email=user.email if user else None
-        )
+        with open(file_path, 'wb') as f:
+            f.write(file_content)
         
-        # Log import operation
-        create_log(
-            db=db,
-            level="INFO" if result['error_count'] == 0 else "WARNING",
-            category="User Activity",
-            action="Subscriptions Import",
-            message=f"Imported {result['success_count']} subscriptions, {result['error_count']} errors",
-            user_id=user.id if user else None,
-            user_email=user.email if user else None,
-            ip_address=ip_address,
-            status="Success" if result['error_count'] == 0 else "Partial",
-            details={
-                'filename': file.filename,
-                'total_rows': len(rows),
-                'success_count': result['success_count'],
-                'error_count': result['error_count'],
-                'errors': result['errors'][:10]
+        # Queue import job
+        try:
+            job_id = enqueue_csv_import_task(
+                file_path=str(file_path),
+                import_type='subscriptions',
+                user_id=user.id
+            )
+            
+            create_log(
+                db=db,
+                level="INFO",
+                category="User Activity",
+                action="Subscriptions Import Queued",
+                message=f"CSV import queued: {file.filename}",
+                user_id=user.id,
+                user_email=user.email,
+                ip_address=ip_address,
+                status="Queued",
+                details={
+                    'filename': file.filename,
+                    'job_id': job_id,
+                    'file_path': str(file_path)
+                }
+            )
+            
+            return {
+                "message": "Import queued successfully. Processing in background...",
+                "job_id": job_id,
+                "status": "queued",
+                "filename": file.filename
             }
-        )
-        
-        return {
-            "message": f"Import completed: {result['success_count']} successful, {result['error_count']} errors",
-            "success_count": result['success_count'],
-            "error_count": result['error_count'],
-            "total_rows": len(rows),
-            "errors": result['errors']
-        }
-    except ValueError as e:
-        create_log(
-            db=db,
-            level="ERROR",
-            category="User Activity",
-            action="Subscriptions Import Failed",
-            message=f"Import failed: {str(e)}",
-            user_id=user.id if user else None,
-            user_email=user.email if user else None,
-            ip_address=ip_address,
-            status="Failed",
-            details={'filename': file.filename, 'error': str(e)}
-        )
-        raise HTTPException(status_code=400, detail=str(e))
+        except Exception as e:
+            # Clean up file if queueing fails
+            try:
+                if os.path.exists(file_path):
+                    os.remove(file_path)
+            except:
+                pass
+            raise HTTPException(status_code=500, detail=f"Failed to queue import: {str(e)}")
+            
+    except HTTPException:
+        raise
     except Exception as e:
         create_log(
             db=db,

@@ -1,0 +1,62 @@
+services:
+  web:
+    build: .
+    container_name: subscription-saas
+    ports:
+      - "8008:8008"
+    volumes:
+      # Mount database file for persistence
+      - ./subscription_saas.db:/app/subscription_saas.db
+      # Mount uploads directory
+      - ./uploads:/app/uploads
+      # Mount static files for hot-reload (no rebuild needed for JS/CSS changes)
+      - ./static:/app/static
+    environment:
+      - DATABASE_URL=sqlite:///./subscription_saas.db
+      - SECRET_KEY=${SECRET_KEY:-your-secret-key-change-in-production}
+      - ALGORITHM=HS256
+      - ACCESS_TOKEN_EXPIRE_MINUTES=30
+    restart: unless-stopped
+    networks:
+      - subscription-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: subscription-saas-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+    networks:
+      - subscription-network
+    command: redis-server --appendonly yes
+
+  worker:
+    build: .
+    container_name: subscription-saas-worker
+    command: python -m app.workers.job_worker
+    volumes:
+      - ./subscription_saas.db:/app/subscription_saas.db
+      - ./uploads:/app/uploads
+      # Mount static files (if worker needs access)
+      - ./static:/app/static
+    environment:
+      - DATABASE_URL=sqlite:///./subscription_saas.db
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - SECRET_KEY=${SECRET_KEY:-your-secret-key-change-in-production}
+    depends_on:
+      - redis
+      - web
+    restart: unless-stopped
+    networks:
+      - subscription-network
+
+networks:
+  subscription-network:
+    driver: bridge
+
+volumes:
+  redis-data:
+

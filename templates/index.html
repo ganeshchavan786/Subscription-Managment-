@@ -8,52 +8,7 @@
 </head>
 <body>
     <div class="container">
-        <header>
-            <h1>📦 Subscription SaaS</h1>
-            <nav>
-                <a href="/">Home</a>
-                {% if is_logged_in %}
-                    <a href="/customers">Customers</a>
-                    <a href="/products">Products</a>
-                    <a href="/subscriptions">Subscriptions</a>
-                    <a href="/reports">Reports</a>
-                    {% if user_role == 'admin' %}
-                        <a href="/admin">Admin</a>
-                        <a href="/users">Users</a>
-                    {% endif %}
-                {% endif %}
-                <span id="authNav">
-                    {% if is_logged_in %}
-                        <div class="notification-icon">
-                            🔔
-                            <span class="notification-badge"></span>
-                        </div>
-                        <div class="user-menu">
-                            <button class="user-menu-button" type="button">
-                                <div class="user-avatar">
-                                    {% if user and user.full_name %}
-                                        {{ user.full_name[0].upper() }}{% if ' ' in user.full_name %}{{ user.full_name.split(' ')[-1][0].upper() }}{% endif %}
-                                    {% else %}
-                                        U
-                                    {% endif %}
-                                </div>
-                            </button>
-                            <div class="user-dropdown">
-                                <a href="/profile" class="user-dropdown-item">Your profile</a>
-                                {% if user_role == 'admin' %}
-                                    <a href="/admin" class="user-dropdown-item">Settings</a>
-                                    <a href="/admin" class="user-dropdown-item">Admin</a>
-                                {% endif %}
-                                <a href="#" onclick="logout(); return false;" class="user-dropdown-item signout">Sign out</a>
-                            </div>
-                        </div>
-                    {% else %}
-                        <a href="/login">Login</a>
-                        <a href="/register">Register</a>
-                    {% endif %}
-                </span>
-            </nav>
-        </header>
+        {% include 'partials/navbar.html' %}
         <main>
             <div class="page-header">
                 <h2>Welcome to Subscription Management System</h2>

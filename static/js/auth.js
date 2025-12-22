@@ -24,17 +24,54 @@ async function login(event) {
     event.preventDefault();
     
     const formData = new FormData(event.target);
+    const email = formData.get('email')?.trim();
+    const password = formData.get('password');
+    
+    // Debug logging - show actual password characters (for debugging only)
+    console.log('Login attempt:', { 
+        email, 
+        passwordLength: password?.length,
+        passwordFirstChar: password ? password[0] : null,
+        passwordLastChar: password ? password[password.length - 1] : null,
+        passwordCharCodes: password ? Array.from(password).map(c => c.charCodeAt(0)) : null
+    });
+    
+    // Trim password to remove any accidental whitespace
+    const trimmedPassword = password?.trim();
+    if (trimmedPassword !== password) {
+        console.warn('Password had whitespace! Original length:', password?.length, 'Trimmed length:', trimmedPassword?.length);
+    }
+    
+    if (!email || !password) {
+        showSweetAlert(
+            'error',
+            'Login Failed',
+            'Please enter both email and password',
+            null
+        );
+        return;
+    }
+    
     const loginData = {
-        email: formData.get('email'),
-        password: formData.get('password')
+        email: email,
+        password: trimmedPassword || password  // Use trimmed password
     };
     
+    // Additional validation
+    if (loginData.password.length !== 9) {
+        console.warn(`Password length is ${loginData.password.length}, expected 9 for "Admin@123"`);
+        console.warn('Password characters:', Array.from(loginData.password).map(c => `'${c}' (${c.charCodeAt(0)})`).join(', '));
+    }
+    
     try {
+        console.log('Sending login request to:', `${window.API_BASE || '/api'}/auth/login`);
         const response = await fetch(`${window.API_BASE || '/api'}/auth/login`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(loginData)
         });
+        
+        console.log('Login response status:', response.status);
         
         if (response.ok) {
             const data = await response.json();
@@ -61,8 +98,15 @@ async function login(event) {
                 }
             );
         } else {
-            const error = await response.json();
-            const errorMessage = error.detail || 'Invalid email or password';
+            let errorMessage = 'Invalid email or password';
+            try {
+                const error = await response.json();
+                errorMessage = error.detail || errorMessage;
+                console.error('Login error response:', error);
+            } catch (e) {
+                console.error('Failed to parse error response:', e);
+                errorMessage = `Login failed with status ${response.status}`;
+            }
             
             // Show sweet alert for error
             showSweetAlert(

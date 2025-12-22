@@ -7,47 +7,132 @@
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="/static/css/style.css">
     <style>
+        /* Dashboard Stats */
         .dashboard-stats {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 15px;
-            margin-bottom: 25px;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-bottom: 15px;
         }
         .stat-card {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
-            padding: 20px;
+            padding: 12px 15px;
             border-radius: 8px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-            transition: transform 0.3s;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+            transition: all 0.5s;
         }
         .stat-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            transform: translateY(-4px) scale(1.01);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+        .stat-card:hover::before {
+            top: -30%;
+            right: -30%;
         }
         .stat-card h3 {
-            margin: 0 0 10px 0;
-            font-size: 14px;
-            opacity: 0.9;
+            margin: 0 0 6px 0;
+            font-size: 12px;
+            opacity: 0.95;
             font-weight: 500;
+            letter-spacing: 0.3px;
         }
         .stat-card .value {
-            font-size: 32px;
-            font-weight: bold;
+            font-size: 24px;
+            font-weight: 700;
             margin: 0;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.2);
         }
         .stat-card.blue {
             background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            box-shadow: 0 4px 15px rgba(79, 172, 254, 0.3);
         }
         .stat-card.green {
             background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+            box-shadow: 0 4px 15px rgba(67, 233, 123, 0.3);
         }
         .stat-card.orange {
             background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+            box-shadow: 0 4px 15px rgba(250, 112, 154, 0.3);
         }
         .stat-card.purple {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
         }
+
+        /* Dashboard Tabs */
+        .dashboard-tabs {
+            display: flex;
+            gap: 6px;
+            border-bottom: 2px solid #e9ecef;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            overflow-x: auto;
+            background: linear-gradient(to bottom, #f8f9fa, #ffffff);
+            padding: 8px;
+            border-radius: 8px 8px 0 0;
+        }
+        .dashboard-tab {
+            padding: 8px 16px;
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid transparent;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            color: #6c757d;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+            border-radius: 6px 6px 0 0;
+            position: relative;
+        }
+        .dashboard-tab:hover {
+            background: rgba(102, 126, 234, 0.1);
+            color: #667eea;
+        }
+        .dashboard-tab.active {
+            background: white;
+            color: #667eea;
+            border-bottom-color: #667eea;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+        }
+        .dashboard-tab.active::before {
+            content: '';
+            position: absolute;
+            bottom: -3px;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            border-radius: 3px 3px 0 0;
+        }
+
+        /* Tab Content */
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.4s ease;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Quick Actions */
         .quick-actions {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -55,60 +140,222 @@
             margin-top: 25px;
         }
         .action-card {
-            background: #f8f9fa;
-            padding: 20px;
-            border-radius: 8px;
+            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+            padding: 25px;
+            border-radius: 12px;
             text-align: center;
-            transition: all 0.3s;
-            border: 2px solid transparent;
+            transition: all 0.3s ease;
+            border: 2px solid #e9ecef;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
         }
         .action-card:hover {
             border-color: #667eea;
-            background: #fff;
-            transform: translateY(-3px);
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            background: white;
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.15);
         }
         .action-card h4 {
             color: #333;
-            margin: 0 0 8px 0;
-            font-size: 15px;
+            margin: 0 0 10px 0;
+            font-size: 16px;
             font-weight: 600;
         }
         .action-card p {
             color: #6c757d;
-            margin: 0 0 15px 0;
+            margin: 0 0 18px 0;
             font-size: 13px;
+            line-height: 1.5;
         }
-        .recent-activity {
+
+        /* Reports Tabs */
+        .reports-tabs {
+            display: flex;
+            gap: 6px;
+            border-bottom: 2px solid #e9ecef;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+            overflow-x: auto;
+            padding-bottom: 6px;
+        }
+        .report-tab {
+            padding: 6px 14px;
             background: #f8f9fa;
-            padding: 20px;
+            border: none;
+            border-bottom: 2px solid transparent;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            color: #495057;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+            border-radius: 6px 6px 0 0;
+        }
+        .report-tab:hover {
+            background: #e9ecef;
+            color: #667eea;
+            transform: translateY(-1px);
+        }
+        .report-tab.active {
+            background: white;
+            color: #667eea;
+            border-bottom-color: #667eea;
+            font-weight: 600;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+        }
+        .report-content {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+        .report-content.active {
+            display: block;
+        }
+
+        /* Date Filters */
+        .date-filter {
+            background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
+            padding: 10px 12px;
+            border-radius: 6px;
+            margin-bottom: 12px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: end;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+            border: 1px solid #e9ecef;
+        }
+        .date-filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .date-filter-group label {
+            font-size: 11px;
+            font-weight: 600;
+            color: #495057;
+        }
+        .date-filter-group input, .date-filter-group select {
+            padding: 6px 10px;
+            border: 1px solid #e9ecef;
+            border-radius: 6px;
+            font-size: 12px;
+            transition: all 0.3s;
+        }
+        .date-filter-group input:focus, .date-filter-group select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        /* Metric Cards */
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .metric-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 15px;
             border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.2);
+            transition: all 0.3s ease;
+        }
+        .metric-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+        .metric-card h3 {
+            margin: 0 0 6px 0;
+            font-size: 12px;
+            opacity: 0.95;
+            font-weight: 500;
+        }
+        .metric-card .value {
+            font-size: 22px;
+            font-weight: 700;
+            margin: 0;
+        }
+        .metric-card .sub-value {
+            font-size: 11px;
+            opacity: 0.9;
+            margin-top: 4px;
+        }
+
+        /* Recent Activity */
+        .recent-activity {
+            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+            padding: 25px;
+            border-radius: 12px;
             margin-top: 25px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            border: 1px solid #e9ecef;
         }
         .recent-activity h3 {
-            margin: 0 0 15px 0;
-            font-size: 16px;
+            margin: 0 0 20px 0;
+            font-size: 18px;
             color: #333;
+            font-weight: 600;
         }
         .activity-item {
-            padding: 12px;
+            padding: 15px;
             background: white;
-            border-radius: 6px;
-            margin-bottom: 10px;
-            border-left: 3px solid #667eea;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            border-left: 4px solid #667eea;
+            transition: all 0.3s;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .activity-item:hover {
+            transform: translateX(5px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
         }
         .activity-item:last-child {
             margin-bottom: 0;
         }
         .activity-item p {
             margin: 0;
-            font-size: 13px;
+            font-size: 14px;
             color: #495057;
         }
         .activity-item .time {
-            font-size: 11px;
+            font-size: 12px;
             color: #6c757d;
-            margin-top: 5px;
+            margin-top: 8px;
+        }
+
+        /* Export Buttons */
+        .export-buttons {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        
+        /* Info Box */
+        .info-box {
+            background: #fff3cd;
+            border-left: 3px solid #ffc107;
+            padding: 8px 12px;
+            border-radius: 4px;
+            margin-bottom: 10px;
+            font-size: 11px;
+        }
+
+        /* Beautiful Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(135deg, #764ba2, #667eea);
         }
     </style>
 </head>
@@ -119,7 +366,7 @@
             <div class="page-header">
                 <h2>📊 Dashboard</h2>
                 <div>
-                    <span style="color: #6c757d; font-size: 13px;">Welcome back, {% if user and user.full_name %}{{ user.full_name }}{% else %}User{% endif %}!</span>
+                    <span style="color: #6c757d; font-size: 13px;">Welcome back, {% if user and user.full_name %}{{ user.full_name }}{% else %}User{% endif %}! 👋</span>
                 </div>
             </div>
             
@@ -144,46 +391,151 @@
                     <p class="value" id="totalRevenue">₹0</p>
                 </div>
             </div>
-            
-            <!-- Quick Actions -->
-            <div class="quick-actions">
-                <div class="action-card">
-                    <h4>👥 Customers</h4>
-                    <p>Manage your customer database</p>
-                    <a href="/customers" class="btn btn-primary">Manage Customers</a>
-                </div>
-                <div class="action-card">
-                    <h4>📦 Products</h4>
-                    <p>Create and manage products</p>
-                    <a href="/products" class="btn btn-primary">Manage Products</a>
-                </div>
-                <div class="action-card">
-                    <h4>🔄 Subscriptions</h4>
-                    <p>Track customer subscriptions</p>
-                    <a href="/subscriptions" class="btn btn-primary">Manage Subscriptions</a>
-                </div>
-                <div class="action-card">
-                    <h4>📊 Reports</h4>
-                    <p>View subscription reports</p>
-                    <a href="/reports" class="btn btn-success">View Reports</a>
-                </div>
-            </div>
-            
-            <!-- Recent Activity -->
-            <div class="recent-activity">
-                <h3>📈 Quick Overview</h3>
-                <div id="activityList">
-                    <div class="activity-item">
-                        <p><strong>System Status:</strong> <span id="systemStatus">Loading...</span></p>
+
+            <!-- Advanced Reports Tab (No tabs, directly show reports) -->
+            <div id="reportsTab" class="tab-content active">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
+                    <h3 style="margin: 0; color: #333; font-size: 15px; font-weight: 600;">📈 Advanced Analytics & Reports</h3>
+                    <div class="export-buttons">
+                        <button class="btn btn-secondary" onclick="exportToCSV()">📥 Export CSV</button>
+                        <button class="btn btn-secondary" onclick="refreshAllReports()">🔄 Refresh All</button>
                     </div>
-                    <div class="activity-item">
-                        <p><strong>Total Subscriptions:</strong> <span id="totalSubs">-</span></p>
+                </div>
+
+                <div class="reports-container">
+                    <!-- Date Filters -->
+                    <div class="date-filter">
+                        <div class="date-filter-group">
+                            <label>📅 Start Date</label>
+                            <input type="date" id="startDate" onchange="updateDateFilters()">
+                        </div>
+                        <div class="date-filter-group">
+                            <label>📅 End Date</label>
+                            <input type="date" id="endDate" onchange="updateDateFilters()">
+                        </div>
+                        <div class="date-filter-group">
+                            <label>&nbsp;</label>
+                            <button class="btn btn-primary" onclick="applyDateFilters()">Apply Filters</button>
+                        </div>
+                        <div class="date-filter-group">
+                            <label>&nbsp;</label>
+                            <button class="btn btn-secondary" onclick="resetDateFilters()">Reset</button>
+                        </div>
                     </div>
-                    <div class="activity-item">
-                        <p><strong>Cancelled Subscriptions:</strong> <span id="cancelledSubs">-</span></p>
+                    
+                    <!-- Report Tabs -->
+                    <div class="reports-tabs">
+                        <button class="report-tab active" onclick="showReportTab('financial')">💰 Financial Reports</button>
+                        <button class="report-tab" onclick="showReportTab('retention')">👥 Customer Retention</button>
+                        <button class="report-tab" onclick="showReportTab('billing')">💳 Billing & Payment</button>
+                        <button class="report-tab" onclick="showReportTab('growth')">📈 Growth & Acquisition</button>
+                        <button class="report-tab" onclick="showReportTab('usage')">📊 Usage Reports</button>
                     </div>
-                    <div class="activity-item">
-                        <p><strong>Expired Subscriptions:</strong> <span id="expiredSubs">-</span></p>
+                    
+                    <!-- Financial Reports -->
+                    <div id="financial" class="report-content active">
+                        <h3 style="margin-bottom: 10px; font-size: 14px; color: #333; font-weight: 600;">💰 Financial Reports</h3>
+                        <div class="metric-grid">
+                            <div class="metric-card">
+                                <h3>Monthly Recurring Revenue (MRR)</h3>
+                                <p class="value" id="mrrValue">-</p>
+                                <p class="sub-value" id="mrrSubValue">Loading...</p>
+                            </div>
+                            <div class="metric-card" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
+                                <h3>Annual Recurring Revenue (ARR)</h3>
+                                <p class="value" id="arrValue">-</p>
+                                <p class="sub-value" id="arrSubValue">Loading...</p>
+                            </div>
+                            <div class="metric-card" style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);">
+                                <h3>Net Revenue Retention (NRR)</h3>
+                                <p class="value" id="nrrValue">-</p>
+                                <p class="sub-value" id="nrrSubValue">Loading...</p>
+                            </div>
+                        </div>
+                        <div id="financialDetails"></div>
+                    </div>
+                    
+                    <!-- Customer Retention Reports -->
+                    <div id="retention" class="report-content">
+                        <h3 style="margin-bottom: 10px; font-size: 14px; color: #333; font-weight: 600;">👥 Customer Retention Reports</h3>
+                        <div class="metric-grid">
+                            <div class="metric-card">
+                                <h3>Churn Rate</h3>
+                                <p class="value" id="churnRateValue">-</p>
+                                <p class="sub-value" id="churnRateSubValue">Loading...</p>
+                            </div>
+                            <div class="metric-card" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
+                                <h3>Retention Rate</h3>
+                                <p class="value" id="retentionRateValue">-</p>
+                                <p class="sub-value" id="retentionRateSubValue">Loading...</p>
+                            </div>
+                            <div class="metric-card" style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);">
+                                <h3>Customer Lifetime Value (CLV)</h3>
+                                <p class="value" id="clvValue">-</p>
+                                <p class="sub-value" id="clvSubValue">Loading...</p>
+                            </div>
+                        </div>
+                        <div id="retentionDetails"></div>
+                    </div>
+                    
+                    <!-- Billing & Payment Reports -->
+                    <div id="billing" class="report-content">
+                        <h3 style="margin-bottom: 10px; font-size: 14px; color: #333; font-weight: 600;">💳 Billing & Payment Reports</h3>
+                        <div style="display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap;">
+                            <button class="btn btn-primary" onclick="loadRenewalReport(30)">Next 30 Days</button>
+                            <button class="btn btn-primary" onclick="loadRenewalReport(60)">Next 60 Days</button>
+                        </div>
+                        <div style="background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%); padding: 10px 12px; border-radius: 6px; margin-bottom: 10px; border: 1px solid #e9ecef;">
+                            <h4 style="margin-top: 0; font-size: 12px; margin-bottom: 8px; color: #333; font-weight: 600;">📅 Expiry Report Filter (Financial Year)</h4>
+                            <div style="display: flex; gap: 8px; align-items: end; flex-wrap: wrap;">
+                                <div class="date-filter-group">
+                                    <label>Financial Year</label>
+                                    <select id="financialYear" style="padding: 6px 10px; border: 1px solid #e9ecef; border-radius: 6px; font-size: 12px; min-width: 140px;">
+                                        <option value="">Select Financial Year</option>
+                                        <option value="current">Current FY</option>
+                                    </select>
+                                </div>
+                                <button class="btn btn-primary" onclick="loadExpiryReport()">Load Expiry Report</button>
+                                <button class="btn btn-secondary" onclick="loadExpiryReportByDate()">Load by Date Range</button>
+                            </div>
+                        </div>
+                        <div class="metric-grid">
+                            <div class="metric-card">
+                                <h3>Upcoming Renewals</h3>
+                                <p class="value" id="renewalsCount">-</p>
+                                <p class="sub-value" id="renewalsRevenue">Loading...</p>
+                            </div>
+                            <div class="metric-card" style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);">
+                                <h3>Failed Payments (Dunning)</h3>
+                                <p class="value" id="dunningCount">-</p>
+                                <p class="sub-value" id="dunningAmount">Loading...</p>
+                            </div>
+                            <div class="metric-card" style="background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);">
+                                <h3>Expired Subscriptions</h3>
+                                <p class="value" id="expiredCount">-</p>
+                                <p class="sub-value" id="expiredRevenue">Loading...</p>
+                            </div>
+                            <div class="metric-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                                <h3>Tax Compliance (GST)</h3>
+                                <p class="value" id="gstAmount">-</p>
+                                <p class="sub-value" id="gstSubValue">Loading...</p>
+                            </div>
+                        </div>
+                        <div id="billingDetails"></div>
+                    </div>
+                    
+                    <!-- Growth & Acquisition Reports -->
+                    <div id="growth" class="report-content">
+                        <h3 style="margin-bottom: 10px; font-size: 14px; color: #333; font-weight: 600;">📈 Growth & Acquisition Reports</h3>
+                        <div class="metric-grid" id="growthMetrics"></div>
+                        <div id="growthDetails"></div>
+                    </div>
+                    
+                    <!-- Usage Reports -->
+                    <div id="usage" class="report-content">
+                        <h3 style="margin-bottom: 10px; font-size: 14px; color: #333; font-weight: 600;">📊 Usage Reports</h3>
+                        <div class="metric-grid" id="usageMetrics"></div>
+                        <div id="usageDetails"></div>
                     </div>
                 </div>
             </div>
@@ -193,11 +545,49 @@
     <script src="/static/js/app.js"></script>
     <script src="/static/js/auth.js"></script>
     <script src="/static/js/dashboard.js"></script>
+    <script src="/static/js/advanced_reports.js"></script>
     <script>
         // Set user info for JavaScript
         window.isLoggedIn = function() { return true; };
         window.userRole = {% if user_role %}"{{ user_role }}"{% else %}null{% endif %};
+
+        // Load reports when page loads
+        function initializeReports() {
+            if (typeof loadAllReports === 'function') {
+                setTimeout(() => {
+                    loadAllReports();
+                }, 500);
+            }
+        }
+
+        // Report Tab Switching (from advanced_reports.js)
+        function showReportTab(tabName) {
+            document.querySelectorAll('.report-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.querySelectorAll('.report-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            document.getElementById(tabName).classList.add('active');
+            event.target.classList.add('active');
+            
+            if (typeof loadTabReports === 'function') {
+                loadTabReports(tabName);
+            }
+        }
+
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            // Set default financial year to current
+            const financialYearSelect = document.getElementById('financialYear');
+            if (financialYearSelect) {
+                financialYearSelect.value = 'current';
+            }
+            
+            // Initialize reports
+            initializeReports();
+        });
     </script>
 </body>
 </html>
-

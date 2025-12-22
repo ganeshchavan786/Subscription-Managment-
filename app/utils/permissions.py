@@ -14,8 +14,25 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:
-    """Get current authenticated user"""
+def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
+    """Get current authenticated user - checks both Authorization header and cookies"""
+    # Try to get token from Authorization header first
+    token = None
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        token = auth_header.replace("Bearer ", "")
+    
+    # If no token in header, try to get from cookie
+    if not token:
+        token = request.cookies.get("access_token")
+    
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
     payload = verify_token(token)
     if not payload:
         raise HTTPException(

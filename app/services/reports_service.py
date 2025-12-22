@@ -553,15 +553,36 @@ def get_expiry_report(db: Session, financial_year: Optional[str] = None, start_d
 
 def get_financial_years_list(db: Session) -> List[str]:
     """
-    Get list of available financial years from subscription data
+    Get list of available financial years
+    Includes: Past 3 years, Current year, Future 3 years (total 7 years)
     """
-    # Get all subscriptions with end dates
+    today = datetime.utcnow()
+    current_year = today.year
+    current_month = today.month
+    
+    # Determine current financial year
+    if current_month >= 4:
+        # Financial year starts in April
+        current_fy_start = current_year
+    else:
+        # Financial year started in previous calendar year
+        current_fy_start = current_year - 1
+    
+    financial_years = []
+    
+    # Generate past 3 years, current year, and future 3 years (total 7 years)
+    for i in range(-3, 4):  # -3, -2, -1, 0, 1, 2, 3
+        fy_start = current_fy_start + i
+        fy_end = fy_start + 1
+        fy = f"{fy_start}-{str(fy_end)[-2:]}"
+        financial_years.append(fy)
+    
+    # Also get financial years from subscription data (if any additional years exist)
     subscriptions = db.query(Subscription).filter(
         Subscription.end_date.isnot(None)
     ).all()
     
-    financial_years = set()
-    
+    subscription_fy = set()
     for sub in subscriptions:
         if sub.end_date:
             year = sub.end_date.year
@@ -573,26 +594,24 @@ def get_financial_years_list(db: Session) -> List[str]:
             else:
                 fy = f"{year - 1}-{str(year)[-2:]}"
             
-            financial_years.add(fy)
+            subscription_fy.add(fy)
     
-    # Also add current financial year
-    today = datetime.utcnow()
-    if today.month >= 4:
-        current_fy = f"{today.year}-{str(today.year + 1)[-2:]}"
-    else:
-        current_fy = f"{today.year - 1}-{str(today.year)[-2:]}"
-    financial_years.add(current_fy)
+    # Add any additional years from subscriptions that are not in our generated list
+    for fy in subscription_fy:
+        if fy not in financial_years:
+            financial_years.append(fy)
     
-    # Sort descending
-    sorted_fy = sorted(list(financial_years), reverse=True)
+    # Sort descending (most recent first)
+    financial_years.sort(reverse=True)
     
-    return sorted_fy
+    return financial_years
 
 
 def get_monthwise_expiry_report(db: Session, financial_year: Optional[str] = None, start_date: Optional[datetime] = None, end_date: Optional[datetime] = None) -> Dict:
     """
     Get Month-wise Expiry Report
-    Shows customer count per month for expired subscriptions
+    Shows customer count per month for subscriptions expiring in the selected period
+    Includes both expired and future expiries
     """
     # Determine date range based on financial year or provided dates
     if financial_year:
@@ -628,24 +647,13 @@ def get_monthwise_expiry_report(db: Session, financial_year: Optional[str] = Non
         start_date = fy_start
         end_date = fy_end
     
-    # Get expired subscriptions in the date range
-    expired_subs = db.query(Subscription).filter(
-        Subscription.status == 'expired',
+    # Get ALL subscriptions that expire in the date range (both expired and future expiries)
+    # This includes active subscriptions that will expire in the selected financial year
+    all_expired = db.query(Subscription).filter(
+        Subscription.end_date.isnot(None),
         Subscription.end_date >= start_date,
         Subscription.end_date <= end_date
     ).all()
-    
-    # Also get subscriptions that expired (end_date passed) but status might not be 'expired'
-    today = datetime.utcnow()
-    additional_expired = db.query(Subscription).filter(
-        Subscription.end_date.isnot(None),
-        Subscription.end_date >= start_date,
-        Subscription.end_date <= end_date,
-        Subscription.end_date < today,
-        Subscription.status != 'expired'
-    ).all()
-    
-    all_expired = list(expired_subs) + list(additional_expired)
     
     # Month names in English
     month_names_english = {
@@ -669,16 +677,26 @@ def get_monthwise_expiry_report(db: Session, financial_year: Optional[str] = Non
             product = sub.product
             
             if customer and product:
+                # Calculate if subscription has already expired or will expire in future
+                today = datetime.utcnow()
+                is_expired = sub.end_date < today
+                status_label = 'Expired' if is_expired else 'Will Expire'
+                
                 month_details[month].append({
                     'subscription_id': sub.id,
                     'customer_name': customer.name,
                     'customer_email': customer.email,
                     'product_name': product.name,
                     'amount': sub.amount,
-                    'expiry_date': sub.end_date.isoformat() if sub.end_date else None
+                    'expiry_date': sub.end_date.isoformat() if sub.end_date else None,
+                    'status': sub.status,
+                    'is_expired': is_expired,
+                    'status_label': status_label
                 })
                 
-                total_revenue_lost += sub.amount or 0
+                # Only count as revenue lost if already expired
+                if is_expired:
+                    total_revenue_lost += sub.amount or 0
     
     # Prepare month-wise data
     monthwise_data = []

@@ -83,25 +83,38 @@ async function loadFinancialReports() {
     const headers = getAuthHeaders();
     
     try {
+        // Helper function to safely set text content
+        const setText = (id, text) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = text;
+        };
+        
+        const setHTML = (id, html) => {
+            const el = document.getElementById(id);
+            if (el) el.innerHTML = html;
+        };
+        
         // Load MRR
         const mrrRes = await fetch(`${window.API_BASE || '/api'}/reports/advanced/financial/mrr`, { headers });
         if (mrrRes.ok) {
             const mrr = await mrrRes.json();
-            document.getElementById('mrrValue').textContent = formatCurrency(mrr.mrr);
-            document.getElementById('mrrSubValue').textContent = `${mrr.subscription_count} active subscriptions`;
+            setText('mrrValue', formatCurrency(mrr.mrr));
+            setText('mrrSubValue', `${mrr.subscription_count} active subscriptions`);
         }
         
         // Load ARR
         const arrRes = await fetch(`${window.API_BASE || '/api'}/reports/advanced/financial/arr`, { headers });
         if (arrRes.ok) {
             const arr = await arrRes.json();
-            document.getElementById('arrValue').textContent = formatCurrency(arr.arr);
-            document.getElementById('arrSubValue').textContent = `Based on MRR: ${formatCurrency(arr.mrr)}`;
+            setText('arrValue', formatCurrency(arr.arr));
+            setText('arrSubValue', `Based on MRR: ${formatCurrency(arr.mrr)}`);
         }
         
         // Load NRR
-        const startDate = document.getElementById('startDate').value;
-        const endDate = document.getElementById('endDate').value;
+        const startDateEl = document.getElementById('startDate');
+        const endDateEl = document.getElementById('endDate');
+        const startDate = startDateEl ? startDateEl.value : null;
+        const endDate = endDateEl ? endDateEl.value : null;
         
         if (startDate && endDate) {
             const nrrRes = await fetch(
@@ -110,22 +123,24 @@ async function loadFinancialReports() {
             );
             if (nrrRes.ok) {
                 const nrr = await nrrRes.json();
-                document.getElementById('nrrValue').textContent = formatPercentage(nrr.nrr_percentage);
-                document.getElementById('nrrSubValue').textContent = 
-                    `Starting MRR: ${formatCurrency(nrr.starting_mrr)} | Ending MRR: ${formatCurrency(nrr.ending_mrr)}`;
+                setText('nrrValue', formatPercentage(nrr.nrr_percentage));
+                setText('nrrSubValue', 
+                    `Starting MRR: ${formatCurrency(nrr.starting_mrr)} | Ending MRR: ${formatCurrency(nrr.ending_mrr)}`);
                 
                 // Show details
                 const details = `
-                    <div style="background: #f8f9fa; padding: 15px; border-radius: 6px; margin-top: 15px;">
-                        <h4 style="margin-top: 0; font-size: 14px;">NRR Breakdown</h4>
-                        <p><strong>Starting MRR:</strong> ${formatCurrency(nrr.starting_mrr)}</p>
-                        <p><strong>Ending MRR:</strong> ${formatCurrency(nrr.ending_mrr)}</p>
-                        <p><strong>Churned Revenue:</strong> ${formatCurrency(nrr.churned_revenue)}</p>
-                        <p><strong>Net Revenue:</strong> ${formatCurrency(nrr.net_revenue)}</p>
-                        <p><strong>NRR:</strong> ${formatPercentage(nrr.nrr_percentage)}</p>
+                    <div style="background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%); padding: 20px; border-radius: 12px; margin-top: 20px; border: 1px solid #e9ecef; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
+                        <h4 style="margin-top: 0; font-size: 16px; color: #333; font-weight: 600;">NRR Breakdown</h4>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
+                            <div><strong>Starting MRR:</strong> ${formatCurrency(nrr.starting_mrr)}</div>
+                            <div><strong>Ending MRR:</strong> ${formatCurrency(nrr.ending_mrr)}</div>
+                            <div><strong>Churned Revenue:</strong> ${formatCurrency(nrr.churned_revenue)}</div>
+                            <div><strong>Net Revenue:</strong> ${formatCurrency(nrr.net_revenue)}</div>
+                            <div><strong>NRR:</strong> ${formatPercentage(nrr.nrr_percentage)}</div>
+                        </div>
                     </div>
                 `;
-                document.getElementById('financialDetails').innerHTML = details;
+                setHTML('financialDetails', details);
             }
         }
     } catch (error) {
@@ -140,8 +155,22 @@ async function loadFinancialReports() {
 
 async function loadRetentionReports() {
     const headers = getAuthHeaders();
-    const startDate = document.getElementById('startDate').value;
-    const endDate = document.getElementById('endDate').value;
+    
+    // Helper function to safely set text content
+    const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+    };
+    
+    const setHTML = (id, html) => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = html;
+    };
+    
+    const startDateEl = document.getElementById('startDate');
+    const endDateEl = document.getElementById('endDate');
+    const startDate = startDateEl ? startDateEl.value : null;
+    const endDate = endDateEl ? endDateEl.value : null;
     
     if (!startDate || !endDate) {
         if (typeof showAlert === 'function') {
@@ -158,9 +187,9 @@ async function loadRetentionReports() {
         );
         if (churnRes.ok) {
             const churn = await churnRes.json();
-            document.getElementById('churnRateValue').textContent = formatPercentage(churn.churn_rate);
-            document.getElementById('churnRateSubValue').textContent = 
-                `${churn.churned_customers} of ${churn.total_customers_start} customers`;
+            setText('churnRateValue', formatPercentage(churn.churn_rate));
+            setText('churnRateSubValue', 
+                `${churn.churned_customers} of ${churn.total_customers_start} customers`);
         }
         
         // Load Retention Rate
@@ -170,18 +199,18 @@ async function loadRetentionReports() {
         );
         if (retentionRes.ok) {
             const retention = await retentionRes.json();
-            document.getElementById('retentionRateValue').textContent = formatPercentage(retention.retention_rate);
-            document.getElementById('retentionRateSubValue').textContent = 
-                `${retention.retained_customers} retained out of ${retention.customers_start} customers`;
+            setText('retentionRateValue', formatPercentage(retention.retention_rate));
+            setText('retentionRateSubValue', 
+                `${retention.retained_customers} retained out of ${retention.customers_start} customers`);
         }
         
         // Load CLV
         const clvRes = await fetch(`${window.API_BASE || '/api'}/reports/advanced/retention/clv`, { headers });
         if (clvRes.ok) {
             const clv = await clvRes.json();
-            document.getElementById('clvValue').textContent = formatCurrency(clv.clv);
-            document.getElementById('clvSubValue').textContent = 
-                `Avg monthly: ${formatCurrency(clv.avg_monthly_value)} | Lifespan: ${clv.avg_lifespan_months.toFixed(1)} months`;
+            setText('clvValue', formatCurrency(clv.clv));
+            setText('clvSubValue', 
+                `Avg monthly: ${formatCurrency(clv.avg_monthly_value)} | Lifespan: ${clv.avg_lifespan_months.toFixed(1)} months`);
         }
         
         // Load details
@@ -232,12 +261,13 @@ async function loadRetentionDetails(startDate, endDate) {
             }
             
             const details = `
-                <div style="background: #f8f9fa; padding: 15px; border-radius: 6px; margin-top: 15px;">
-                    <h4 style="margin-top: 0; font-size: 14px;">Churned Customers</h4>
+                <div style="background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%); padding: 20px; border-radius: 12px; margin-top: 20px; border: 1px solid #e9ecef; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
+                    <h4 style="margin-top: 0; font-size: 16px; color: #333; font-weight: 600;">Churned Customers</h4>
                     ${churnedTable}
                 </div>
             `;
-            document.getElementById('retentionDetails').innerHTML = details;
+            const el = document.getElementById('retentionDetails');
+            if (el) el.innerHTML = details;
         }
     } catch (error) {
         console.error('Error loading retention details:', error);
@@ -248,6 +278,17 @@ async function loadRetentionDetails(startDate, endDate) {
 
 async function loadBillingReports() {
     const headers = getAuthHeaders();
+    
+    // Helper function to safely set text content
+    const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+    };
+    
+    const setHTML = (id, html) => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = html;
+    };
     
     try {
         // Load financial years for dropdown
@@ -260,8 +301,8 @@ async function loadBillingReports() {
         const dunningRes = await fetch(`${window.API_BASE || '/api'}/reports/advanced/billing/dunning`, { headers });
         if (dunningRes.ok) {
             const dunning = await dunningRes.json();
-            document.getElementById('dunningCount').textContent = dunning.failed_payments_count;
-            document.getElementById('dunningAmount').textContent = `Amount at risk: ${formatCurrency(dunning.total_amount_at_risk)}`;
+            setText('dunningCount', dunning.failed_payments_count);
+            setText('dunningAmount', `Amount at risk: ${formatCurrency(dunning.total_amount_at_risk)}`);
             
             // Show dunning details
             let dunningTable = '';
@@ -295,41 +336,47 @@ async function loadBillingReports() {
             }
             
             const dunningDetails = `
-                <div style="background: #f8f9fa; padding: 15px; border-radius: 6px; margin-top: 15px;">
-                    <h4 style="margin-top: 0; font-size: 14px;">Failed Payments / Overdue Subscriptions</h4>
+                <div style="background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%); padding: 20px; border-radius: 12px; margin-top: 20px; border: 1px solid #e9ecef; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
+                    <h4 style="margin-top: 0; font-size: 16px; color: #333; font-weight: 600;">Failed Payments / Overdue Subscriptions</h4>
                     ${dunningTable}
                 </div>
             `;
             
             const billingDetails = document.getElementById('billingDetails');
-            billingDetails.innerHTML = billingDetails.innerHTML + dunningDetails;
+            if (billingDetails) {
+                billingDetails.innerHTML = (billingDetails.innerHTML || '') + dunningDetails;
+            }
         }
         
         // Load Tax Compliance
         const taxRes = await fetch(`${window.API_BASE || '/api'}/reports/advanced/billing/tax-compliance?gst_rate=18.0`, { headers });
         if (taxRes.ok) {
             const tax = await taxRes.json();
-            document.getElementById('gstAmount').textContent = formatCurrency(tax.gst_amount);
-            document.getElementById('gstSubValue').textContent = 
-                `Taxable: ${formatCurrency(tax.taxable_amount)} | GST Rate: ${tax.gst_rate}%`;
+            setText('gstAmount', formatCurrency(tax.gst_amount));
+            setText('gstSubValue', 
+                `Taxable: ${formatCurrency(tax.taxable_amount)} | GST Rate: ${tax.gst_rate}%`);
             
             const taxDetails = `
-                <div style="background: #f8f9fa; padding: 15px; border-radius: 6px; margin-top: 15px;">
-                    <h4 style="margin-top: 0; font-size: 14px;">Tax Compliance Details</h4>
-                    <p><strong>Taxable Amount:</strong> ${formatCurrency(tax.taxable_amount)}</p>
-                    <p><strong>GST Rate:</strong> ${tax.gst_rate}%</p>
-                    <p><strong>GST Amount:</strong> ${formatCurrency(tax.gst_amount)}</p>
-                    <p><strong>Total with GST:</strong> ${formatCurrency(tax.total_with_gst)}</p>
+                <div style="background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%); padding: 20px; border-radius: 12px; margin-top: 20px; border: 1px solid #e9ecef; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
+                    <h4 style="margin-top: 0; font-size: 16px; color: #333; font-weight: 600;">Tax Compliance Details</h4>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
+                        <div><strong>Taxable Amount:</strong> ${formatCurrency(tax.taxable_amount)}</div>
+                        <div><strong>GST Rate:</strong> ${tax.gst_rate}%</div>
+                        <div><strong>GST Amount:</strong> ${formatCurrency(tax.gst_amount)}</div>
+                        <div><strong>Total with GST:</strong> ${formatCurrency(tax.total_with_gst)}</div>
+                    </div>
                 </div>
             `;
             
             const billingDetails = document.getElementById('billingDetails');
-            billingDetails.innerHTML = billingDetails.innerHTML + taxDetails;
+            if (billingDetails) {
+                billingDetails.innerHTML = (billingDetails.innerHTML || '') + taxDetails;
+            }
         }
         
         // Initialize expired count (will be updated when expiry report is loaded)
-        document.getElementById('expiredCount').textContent = '-';
-        document.getElementById('expiredRevenue').textContent = 'Select FY to load';
+        setText('expiredCount', '-');
+        setText('expiredRevenue', 'Select FY to load');
     } catch (error) {
         console.error('Error loading billing reports:', error);
         if (typeof showAlert === 'function') {
@@ -348,8 +395,12 @@ async function loadRenewalReport(days) {
         );
         if (res.ok) {
             const data = await res.json();
-            document.getElementById('renewalsCount').textContent = data.renewals_count;
-            document.getElementById('renewalsRevenue').textContent = `Revenue: ${formatCurrency(data.total_revenue)}`;
+            const setText = (id, text) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = text;
+            };
+            setText('renewalsCount', data.renewals_count);
+            setText('renewalsRevenue', `Revenue: ${formatCurrency(data.total_revenue)}`);
             
             // Show renewals table
             let renewalsTable = '';
@@ -465,7 +516,8 @@ async function loadGrowthReports() {
                     ${performanceTable}
                 </div>
             `;
-            document.getElementById('growthDetails').innerHTML = details;
+            const el = document.getElementById('growthDetails');
+            if (el) el.innerHTML = details;
         }
     } catch (error) {
         console.error('Error loading growth reports:', error);
@@ -490,7 +542,8 @@ async function loadUsageReports() {
             <p>Currently showing product performance data. Detailed usage metrics coming soon.</p>
         </div>
     `;
-    document.getElementById('usageDetails').innerHTML = details;
+    const el = document.getElementById('usageDetails');
+    if (el) el.innerHTML = details;
 }
 
 // ==================== Utility Functions ====================
@@ -563,12 +616,18 @@ async function loadFinancialYears() {
             
             if (!select) return;
             
-            // Clear existing options except first two (Select and Current FY)
-            while (select.children.length > 2) {
+            // Clear existing options except first one (Select Financial Year)
+            while (select.children.length > 1) {
                 select.removeChild(select.lastChild);
             }
             
-            // Add financial years
+            // Add "Current FY" option
+            const currentOption = document.createElement('option');
+            currentOption.value = 'current';
+            currentOption.textContent = 'Current FY';
+            select.appendChild(currentOption);
+            
+            // Add financial years from API (includes past 3, current, future 3)
             data.financial_years.forEach(fy => {
                 const option = document.createElement('option');
                 option.value = fy;
@@ -578,15 +637,47 @@ async function loadFinancialYears() {
         }
     } catch (error) {
         console.error('Error loading financial years:', error);
+        // Fallback: Generate years manually if API fails
+        generateFinancialYearsFallback();
     }
 }
 
-async function loadExpiryReport() {
+// Fallback function to generate financial years if API fails
+function generateFinancialYearsFallback() {
+    const select = document.getElementById('financialYear');
+    if (!select) return;
+    
+    const today = new Date();
+    const currentYear = today.getFullYear();
+    const currentMonth = today.getMonth() + 1; // JavaScript months are 0-indexed
+    
+    // Determine current financial year start
+    const currentFyStart = currentMonth >= 4 ? currentYear : currentYear - 1;
+    
+    // Generate past 3, current, and future 3 years (total 7 years)
+    for (let i = -3; i <= 3; i++) {
+        const fyStart = currentFyStart + i;
+        const fyEnd = fyStart + 1;
+        const fy = `${fyStart}-${String(fyEnd).slice(-2)}`;
+        
+        const option = document.createElement('option');
+        option.value = fy;
+        option.textContent = `FY ${fy}`;
+        select.appendChild(option);
+    }
+}
+
+async function loadExpiryReport(silent = false) {
     const headers = getAuthHeaders();
-    const financialYear = document.getElementById('financialYear').value;
+    const financialYearEl = document.getElementById('financialYear');
+    
+    if (!financialYearEl) return;
+    
+    const financialYear = financialYearEl.value;
     
     if (!financialYear || financialYear === '') {
-        if (typeof showAlert === 'function') {
+        // Only show error if not silent (i.e., user explicitly clicked the button)
+        if (!silent && typeof showAlert === 'function') {
             showAlert('Please select a financial year', 'error');
         }
         return;
@@ -606,8 +697,12 @@ async function loadExpiryReport() {
         if (res.ok) {
             const data = await res.json();
             
-            document.getElementById('expiredCount').textContent = data.expired_count;
-            document.getElementById('expiredRevenue').textContent = `Revenue Lost: ${formatCurrency(data.total_revenue_lost)}`;
+            const setText = (id, text) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = text;
+            };
+            setText('expiredCount', data.expired_count);
+            setText('expiredRevenue', `Revenue Lost: ${formatCurrency(data.total_revenue_lost)}`);
             
             // Show expiry details table
             let expiryTable = '';
@@ -695,8 +790,12 @@ async function loadExpiryReportByDate() {
         if (res.ok) {
             const data = await res.json();
             
-            document.getElementById('expiredCount').textContent = data.expired_count;
-            document.getElementById('expiredRevenue').textContent = `Revenue Lost: ${formatCurrency(data.total_revenue_lost)}`;
+            const setText = (id, text) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = text;
+            };
+            setText('expiredCount', data.expired_count);
+            setText('expiredRevenue', `Revenue Lost: ${formatCurrency(data.total_revenue_lost)}`);
             
             // Show expiry details (same as above)
             let expiryTable = '';
