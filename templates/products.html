@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Products - Subscription SaaS</title>
     <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/datatable.css">
 </head>
 <body>
     <div class="container">
@@ -29,67 +30,335 @@
                 <div id="errorReportContent"></div>
             </div>
             
-            <div class="table-wrapper">
-            <table>
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Name</th>
-                        <th>Description</th>
-                        <th>Price</th>
-                        <th>Billing Cycle</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="productsTableBody">
-                    <tr>
-                        <td colspan="7" class="loading">Loading products...</td>
-                    </tr>
-                </tbody>
-            </table>
-            </div>
+            <!-- DataTable Container -->
+            <div id="productsDataTable"></div>
         </main>
     </div>
 
-    <!-- Product Modal -->
+    <!-- Product Modal - Advanced UI -->
     <div id="productModal" class="modal">
-        <div class="modal-content">
+        <div class="modal-content advanced-modal">
             <div class="modal-header">
-                <h3>Add/Edit Product</h3>
+                <h3><span id="productModalIcon">📦</span> <span id="productModalTitle">Add Product</span></h3>
                 <span class="close" onclick="closeModal('productModal')">&times;</span>
             </div>
+            
+            <!-- Progress Indicator -->
+            <div class="form-progress">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="productFormProgress"></div>
+                </div>
+                <div class="progress-steps">
+                    <span class="step active" data-step="1">Basic</span>
+                    <span class="step" data-step="2">Pricing</span>
+                    <span class="step" data-step="3">Subscription</span>
+                </div>
+            </div>
+            
             <form id="productForm">
                 <input type="hidden" id="productId" name="id">
-                <div class="form-group">
-                    <label for="productName">Name *</label>
-                    <input type="text" id="productName" name="name" required>
+                
+                <!-- Tab Navigation -->
+                <div class="form-tabs">
+                    <button type="button" class="tab-btn active" data-tab="basic" onclick="switchProductTab('basic')">
+                        <span class="tab-icon">📦</span>
+                        <span class="tab-label">Basic Info</span>
+                    </button>
+                    <button type="button" class="tab-btn" data-tab="pricing" onclick="switchProductTab('pricing')">
+                        <span class="tab-icon">💰</span>
+                        <span class="tab-label">Pricing</span>
+                    </button>
+                    <button type="button" class="tab-btn" data-tab="subscription" onclick="switchProductTab('subscription')">
+                        <span class="tab-icon">🔄</span>
+                        <span class="tab-label">Subscription</span>
+                    </button>
                 </div>
-                <div class="form-group">
-                    <label for="productDescription">Description</label>
-                    <textarea id="productDescription" name="description"></textarea>
+                
+                <!-- Tab Content -->
+                <div class="tab-content-wrapper">
+                    <!-- Tab 1: Basic Information -->
+                    <div class="tab-content active" id="product-tab-basic">
+                        <div class="section-header">
+                            <span class="section-icon">📦</span>
+                            <h4>Basic Information</h4>
+                            <span class="required-badge">Required fields marked with *</span>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="productName">
+                                    <span class="label-icon">📝</span>
+                                    Product Name <span class="required">*</span>
+                                </label>
+                                <input type="text" id="productName" name="name" required 
+                                       placeholder="Enter product name"
+                                       onblur="validateProductField(this, 'name')">
+                                <span class="field-error" id="error-product-name"></span>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="productCode">
+                                    <span class="label-icon">🏷️</span>
+                                    Product Code/SKU
+                                </label>
+                                <input type="text" id="productCode" name="product_code" 
+                                       placeholder="PROD-001 or SKU"
+                                       maxlength="50">
+                                <small class="field-hint">Unique identifier for the product</small>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row grid-2">
+                            <div class="form-group">
+                                <label for="productCategory">
+                                    <span class="label-icon">📁</span>
+                                    Category
+                                </label>
+                                <input type="text" id="productCategory" name="category" 
+                                       placeholder="e.g., Dental Software, CRM">
+                            </div>
+                            <div class="form-group">
+                                <label for="productType">
+                                    <span class="label-icon">🏷️</span>
+                                    Product Type
+                                </label>
+                                <select id="productType" name="product_type" onchange="updateProductFormBasedOnType()">
+                                    <option value="Subscription" selected>Subscription</option>
+                                    <option value="One-Time">One-Time</option>
+                                    <option value="Add-on">Add-on</option>
+                                    <option value="Trial">Trial</option>
+                                    <option value="Free">Free</option>
+                                </select>
+                                <small class="field-hint">Type of product</small>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="productDescription">
+                                    <span class="label-icon">📄</span>
+                                    Description
+                                </label>
+                                <textarea id="productDescription" name="description" 
+                                          placeholder="Enter product description"
+                                          rows="3"></textarea>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="productIsActive" name="is_active" checked>
+                                    <span class="checkmark"></span>
+                                    <span class="checkbox-text">Active Product</span>
+                                </label>
+                                <small class="field-hint">Inactive products won't appear in subscription creation</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Tab 2: Pricing Information -->
+                    <div class="tab-content" id="product-tab-pricing">
+                        <div class="section-header">
+                            <span class="section-icon">💰</span>
+                            <h4>Pricing Information</h4>
+                            <span class="required-badge">Required fields marked with *</span>
+                        </div>
+                        
+                        <div class="form-row grid-2">
+                            <div class="form-group">
+                                <label for="productPrice">
+                                    <span class="label-icon">₹</span>
+                                    Price <span class="required">*</span>
+                                </label>
+                                <input type="number" id="productPrice" name="price" step="0.01" min="0" required 
+                                       placeholder="0.00"
+                                       onblur="validateProductField(this, 'price')">
+                                <span class="field-error" id="error-product-price"></span>
+                            </div>
+                            <div class="form-group">
+                                <label for="productCurrency">
+                                    <span class="label-icon">💱</span>
+                                    Currency
+                                </label>
+                                <select id="productCurrency" name="currency">
+                                    <option value="INR" selected>INR (₹)</option>
+                                    <option value="USD">USD ($)</option>
+                                    <option value="EUR">EUR (€)</option>
+                                    <option value="GBP">GBP (£)</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row grid-2">
+                            <div class="form-group">
+                                <label for="productSetupFee">
+                                    <span class="label-icon">💳</span>
+                                    Setup Fee
+                                </label>
+                                <input type="number" id="productSetupFee" name="setup_fee" step="0.01" min="0" 
+                                       placeholder="0.00"
+                                       value="0">
+                                <small class="field-hint">One-time setup/implementation fee</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="productTaxRate">
+                                    <span class="label-icon">🧾</span>
+                                    Tax/GST Rate (%)
+                                </label>
+                                <input type="number" id="productTaxRate" name="tax_rate" step="0.01" min="0" max="100" 
+                                       placeholder="0.00"
+                                       value="0">
+                                <small class="field-hint">Tax rate percentage (e.g., 18 for 18% GST)</small>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="productBillingCycle">
+                                    <span class="label-icon">📅</span>
+                                    Billing Cycle <span class="required">*</span>
+                                </label>
+                                <select id="productBillingCycle" name="billing_cycle" required>
+                                    <option value="monthly">Monthly</option>
+                                    <option value="quarterly">Quarterly (3 Months)</option>
+                                    <option value="semi-annual">Semi-Annual (6 Months)</option>
+                                    <option value="yearly">Yearly (12 Months)</option>
+                                    <option value="one-time">One-Time</option>
+                                </select>
+                                <small class="field-hint">How often customer is billed</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Tab 3: Subscription Settings -->
+                    <div class="tab-content" id="product-tab-subscription">
+                        <div class="section-header">
+                            <span class="section-icon">🔄</span>
+                            <h4>Subscription Settings</h4>
+                            <span class="optional-badge">All fields optional</span>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="productTrialPeriod">
+                                    <span class="label-icon">🆓</span>
+                                    Trial Period (Days)
+                                </label>
+                                <input type="number" id="productTrialPeriod" name="trial_period_days" min="0" 
+                                       placeholder="0"
+                                       value="0">
+                                <small class="field-hint">Free trial period in days (0 = no trial)</small>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row grid-2">
+                            <div class="form-group">
+                                <label for="productMinPeriod">
+                                    <span class="label-icon">📊</span>
+                                    Min Subscription Period (Months)
+                                </label>
+                                <input type="number" id="productMinPeriod" name="min_subscription_period" min="1" 
+                                       placeholder="1"
+                                       value="1">
+                                <small class="field-hint">Minimum commitment period</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="productMaxPeriod">
+                                    <span class="label-icon">📈</span>
+                                    Max Subscription Period (Months)
+                                </label>
+                                <input type="number" id="productMaxPeriod" name="max_subscription_period" min="1" 
+                                       placeholder="Unlimited">
+                                <small class="field-hint">Maximum subscription period (leave empty for unlimited)</small>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="productAutoRenewal" name="auto_renewal" checked>
+                                    <span class="checkmark"></span>
+                                    <span class="checkbox-text">Auto-Renewal Enabled</span>
+                                </label>
+                                <small class="field-hint">Automatically renew subscription on expiry</small>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="section-header" style="margin-top: 20px;">
+                                <span class="section-icon">👥</span>
+                                <h4>User/Seat Management</h4>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row grid-2">
+                            <div class="form-group">
+                                <label for="productPricingModel">
+                                    <span class="label-icon">💰</span>
+                                    Pricing Model
+                                </label>
+                                <select id="productPricingModel" name="pricing_model" onchange="updatePricingModelFields()">
+                                    <option value="fixed" selected>Fixed Price (All Users)</option>
+                                    <option value="per_user">Per User/Seat</option>
+                                    <option value="tiered">Tiered Pricing</option>
+                                </select>
+                                <small class="field-hint">How pricing is calculated</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="productBaseUsers">
+                                    <span class="label-icon">👤</span>
+                                    Base Users Included
+                                </label>
+                                <input type="number" id="productBaseUsers" name="base_users" min="1" 
+                                       placeholder="1"
+                                       value="1">
+                                <small class="field-hint">Users included in base price</small>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row grid-2" id="perUserPricingRow" style="display: none;">
+                            <div class="form-group">
+                                <label for="productPricePerUser">
+                                    <span class="label-icon">💵</span>
+                                    Price Per Additional User
+                                </label>
+                                <input type="number" id="productPricePerUser" name="price_per_user" step="0.01" min="0" 
+                                       placeholder="0.00">
+                                <small class="field-hint">Cost per user beyond base users</small>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="productMaxUsers">
+                                    <span class="label-icon">🔢</span>
+                                    Maximum Users/Seats
+                                </label>
+                                <input type="number" id="productMaxUsers" name="max_users" min="1" 
+                                       placeholder="Unlimited (leave empty)">
+                                <small class="field-hint">Maximum users allowed (leave empty for unlimited)</small>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label for="productPrice">Price (₹) *</label>
-                    <input type="number" id="productPrice" name="price" step="0.01" min="0" required>
-                </div>
-                <div class="form-group">
-                    <label for="productBillingCycle">Billing Cycle *</label>
-                    <select id="productBillingCycle" name="billing_cycle" required>
-                        <option value="monthly">Monthly</option>
-                        <option value="quarterly">Quarterly</option>
-                        <option value="yearly">Yearly</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>
-                        <input type="checkbox" id="productIsActive" name="is_active" checked>
-                        Active
-                    </label>
-                </div>
+                
+                <!-- Form Actions -->
                 <div class="form-actions">
-                    <button type="button" class="btn btn-secondary" onclick="closeModal('productModal')">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Save</button>
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('productModal')">
+                        <span>❌</span> Cancel
+                    </button>
+                    <button type="button" class="btn btn-info" id="productPrevTabBtn" onclick="previousProductTab()" style="display: none;">
+                        <span>⬅️</span> Previous
+                    </button>
+                    <button type="button" class="btn btn-info" id="productNextTabBtn" onclick="nextProductTab()">
+                        <span>Next</span> ➡️
+                    </button>
+                    <button type="submit" class="btn btn-primary" id="productSubmitBtn">
+                        <span>💾</span> Save Product
+                    </button>
                 </div>
             </form>
         </div>
@@ -124,10 +393,129 @@
 
     <script src="/static/js/app.js"></script>
     <script src="/static/js/auth.js"></script>
+    <script src="/static/js/datatable.js"></script>
+    <script src="/static/js/console_error_checker.js"></script>
     <script>
         // Set user info for JavaScript
         window.isLoggedIn = function() { return true; };
         window.userRole = {% if user_role %}"{{ user_role }}"{% else %}null{% endif %};
+        
+        // Initialize DataTable for Products
+        async function initProductsDataTable() {
+            try {
+                const headers = window.getAuthHeaders ? window.getAuthHeaders() : {
+                    'Authorization': `Bearer ${window.getToken ? window.getToken() : localStorage.getItem('access_token')}`
+                };
+                
+                const response = await fetch(`${window.API_BASE || '/api'}/products/`, {
+                    headers: headers,
+                    credentials: 'include'
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                
+                const products = await response.json();
+                
+                const table = new DataTable('productsDataTable', {
+                    data: products,
+                    columns: [
+                        { key: 'id', label: 'ID', sortable: true, width: '80px', align: 'center' },
+                        { 
+                            key: 'name', 
+                            label: 'Name/Code', 
+                            sortable: true, 
+                            filterable: true,
+                            render: (value, row) => {
+                                const code = row.product_code ? ` (${row.product_code})` : '';
+                                return `${value}${code}`;
+                            }
+                        },
+                        { 
+                            key: 'description', 
+                            label: 'Description', 
+                            filterable: true,
+                            render: (value) => value ? (value.length > 50 ? value.substring(0, 50) + '...' : value) : '-'
+                        },
+                        { 
+                            key: 'price', 
+                            label: 'Price', 
+                            sortable: true, 
+                            type: 'currency',
+                            align: 'right',
+                            render: (value, row) => {
+                                const currency = row.currency || 'INR';
+                                const symbol = currency === 'INR' ? '₹' : '$';
+                                return `${symbol}${parseFloat(value || 0).toFixed(2)}`;
+                            }
+                        },
+                        { 
+                            key: 'billing_cycle', 
+                            label: 'Billing Cycle/Type', 
+                            sortable: true, 
+                            filterable: true,
+                            render: (value, row) => {
+                                const cycle = value || 'monthly';
+                                const type = row.product_type || 'Subscription';
+                                return `${cycle}/${type}`;
+                            }
+                        },
+                        { 
+                            key: 'is_active', 
+                            label: 'Status/Category', 
+                            sortable: true, 
+                            filterable: true,
+                            render: (value, row) => {
+                                const status = value ? 'Active' : 'Inactive';
+                                const category = row.category || '-';
+                                return `${status}/${category}`;
+                            }
+                        },
+                        {
+                            key: 'actions',
+                            label: 'Actions',
+                            sortable: false,
+                            width: '150px',
+                            align: 'center',
+                            render: (value, row) => {
+                                const canEdit = window.userRole === 'admin' || window.userRole === 'staff';
+                                if (!canEdit) return '-';
+                                return `
+                                    <button class="btn btn-secondary" onclick="editProduct(${row.id})" style="padding: 4px 8px; font-size: 12px;">Edit</button>
+                                    <button class="btn btn-danger" onclick="deleteProduct(${row.id})" style="padding: 4px 8px; font-size: 12px;">Delete</button>
+                                `;
+                            }
+                        }
+                    ],
+                    pagination: { enabled: true, pageSize: 25, pageSizeOptions: [10, 25, 50, 100] },
+                    sorting: { enabled: true },
+                    filtering: { enabled: true, global: true },
+                    export: { enabled: true, formats: ['csv', 'excel', 'print'] },
+                    showSearch: true,
+                    showColumnToggle: true,
+                    showExport: true
+                });
+                
+                window.productsTable = table;
+            } catch (error) {
+                console.error('Error initializing products table:', error);
+                showAlert('Error loading products: ' + error.message, 'error');
+            }
+        }
+        
+        function refreshProductsDataTable() {
+            if (window.productsTable) {
+                window.productsTable.refresh();
+            } else {
+                initProductsDataTable();
+            }
+        }
+        
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            initProductsDataTable();
+        });
         
         // Import functionality
         document.getElementById('importForm')?.addEventListener('submit', async function(e) {
@@ -203,6 +591,200 @@
         }
         
         window.closeErrorReport = closeErrorReport;
+        
+        // Product Form Tab Navigation
+        let currentProductTab = 1;
+        const productTabs = ['basic', 'pricing', 'subscription'];
+        const totalProductTabs = productTabs.length;
+        
+        function switchProductTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('#product-tab-basic, #product-tab-pricing, #product-tab-subscription').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            // Remove active class from all tab buttons
+            document.querySelectorAll('.form-tabs .tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Show selected tab
+            const tabElement = document.getElementById(`product-tab-${tabName}`);
+            if (tabElement) {
+                tabElement.classList.add('active');
+            }
+            
+            // Activate corresponding tab button
+            const tabButton = document.querySelector(`.form-tabs .tab-btn[data-tab="${tabName}"]`);
+            if (tabButton) {
+                tabButton.classList.add('active');
+            }
+            
+            // Update current tab index
+            currentProductTab = productTabs.indexOf(tabName) + 1;
+            updateProductProgress();
+            updateProductNavigationButtons();
+        }
+        
+        function nextProductTab() {
+            if (currentProductTab < totalProductTabs) {
+                switchProductTab(productTabs[currentProductTab]);
+            }
+        }
+        
+        function previousProductTab() {
+            if (currentProductTab > 1) {
+                switchProductTab(productTabs[currentProductTab - 2]);
+            }
+        }
+        
+        function updateProductProgress() {
+            const progress = (currentProductTab / totalProductTabs) * 100;
+            const progressBar = document.getElementById('productFormProgress');
+            if (progressBar) {
+                progressBar.style.width = progress + '%';
+            }
+            
+            // Update step indicators
+            document.querySelectorAll('.form-progress .progress-steps .step').forEach((step, index) => {
+                if (index + 1 <= currentProductTab) {
+                    step.classList.add('active');
+                } else {
+                    step.classList.remove('active');
+                }
+            });
+        }
+        
+        function updateProductNavigationButtons() {
+            const prevBtn = document.getElementById('productPrevTabBtn');
+            const nextBtn = document.getElementById('productNextTabBtn');
+            const submitBtn = document.getElementById('productSubmitBtn');
+            
+            if (currentProductTab === 1) {
+                if (prevBtn) prevBtn.style.display = 'none';
+                if (nextBtn) nextBtn.style.display = 'flex';
+                if (submitBtn) submitBtn.style.display = 'none';
+            } else if (currentProductTab === totalProductTabs) {
+                if (prevBtn) prevBtn.style.display = 'flex';
+                if (nextBtn) nextBtn.style.display = 'none';
+                if (submitBtn) submitBtn.style.display = 'flex';
+            } else {
+                if (prevBtn) prevBtn.style.display = 'flex';
+                if (nextBtn) nextBtn.style.display = 'flex';
+                if (submitBtn) submitBtn.style.display = 'none';
+            }
+        }
+        
+        function validateProductField(field, type) {
+            const errorElement = document.getElementById(`error-product-${type}`);
+            let isValid = true;
+            let errorMessage = '';
+            
+            if (type === 'name') {
+                if (field.value.trim().length < 2) {
+                    isValid = false;
+                    errorMessage = 'Product name must be at least 2 characters';
+                }
+            } else if (type === 'price') {
+                const price = parseFloat(field.value);
+                if (isNaN(price) || price < 0) {
+                    isValid = false;
+                    errorMessage = 'Price must be a valid positive number';
+                }
+            }
+            
+            if (errorElement) {
+                errorElement.textContent = errorMessage;
+            }
+            
+            if (isValid) {
+                field.style.borderColor = '#28a745';
+            } else {
+                field.style.borderColor = '#dc3545';
+            }
+            
+            return isValid;
+        }
+        
+        function updateProductFormBasedOnType() {
+            const productType = document.getElementById('productType').value;
+            const billingCycleField = document.getElementById('productBillingCycle');
+            
+            if (productType === 'One-Time') {
+                if (billingCycleField) {
+                    billingCycleField.value = 'one-time';
+                    billingCycleField.disabled = true;
+                }
+            } else {
+                if (billingCycleField) {
+                    billingCycleField.disabled = false;
+                }
+            }
+        }
+        
+        function updatePricingModelFields() {
+            const pricingModel = document.getElementById('productPricingModel').value;
+            const perUserRow = document.getElementById('perUserPricingRow');
+            const pricePerUserField = document.getElementById('productPricePerUser');
+            
+            if (pricingModel === 'per_user') {
+                if (perUserRow) perUserRow.style.display = 'flex';
+                if (pricePerUserField) pricePerUserField.required = true;
+            } else {
+                if (perUserRow) perUserRow.style.display = 'none';
+                if (pricePerUserField) {
+                    pricePerUserField.required = false;
+                    pricePerUserField.value = '';
+                }
+            }
+        }
+        
+        window.updatePricingModelFields = updatePricingModelFields;
+        
+        // Override openModal to reset product form state
+        const originalOpenProductModal = window.openModal;
+        window.openModal = function(modalId) {
+            if (modalId === 'productModal') {
+                // Reset form
+                currentProductTab = 1;
+                switchProductTab('basic');
+                updateProductProgress();
+                updateProductNavigationButtons();
+                
+                // Reset modal title
+                const productId = document.getElementById('productId').value;
+                if (productId) {
+                    document.getElementById('productModalTitle').textContent = 'Edit Product';
+                    document.getElementById('productModalIcon').textContent = '✏️';
+                } else {
+                    document.getElementById('productModalTitle').textContent = 'Add Product';
+                    document.getElementById('productModalIcon').textContent = '📦';
+                }
+                
+                // Clear all errors
+                document.querySelectorAll('.field-error').forEach(el => {
+                    el.textContent = '';
+                });
+                
+                // Reset product type form
+                if (typeof updateProductFormBasedOnType === 'function') {
+                    updateProductFormBasedOnType();
+                }
+            }
+            if (originalOpenProductModal) {
+                originalOpenProductModal(modalId);
+            } else {
+                const modal = document.getElementById(modalId);
+                if (modal) {
+                    modal.style.display = 'block';
+                }
+            }
+        };
+        
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            updateProductNavigationButtons();
+        });
     </script>
 </body>
 </html>

@@ -3,7 +3,7 @@ services:
     build: .
     container_name: subscription-saas
     ports:
-      - "8008:8008"
+      - "8009:8008"
     volumes:
       # Mount database file for persistence
       - ./subscription_saas.db:/app/subscription_saas.db

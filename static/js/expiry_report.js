@@ -334,13 +334,79 @@ function showMonthDetails(monthNumber, monthName) {
     const container = document.getElementById('monthDetailsContainer');
     container.innerHTML = detailsHTML;
     
+    // Initialize DataTable for details table if available
+    if (typeof DataTable !== 'undefined' && monthData.subscriptions.length > 0) {
+        // Convert table data to array format for DataTable
+        const tableData = monthData.subscriptions.map(sub => ({
+            id: sub.subscription_id,
+            customer_name: sub.customer_name,
+            customer_email: sub.customer_email,
+            product_name: sub.product_name,
+            amount: parseFloat(sub.amount || 0),
+            expiry_date: sub.expiry_date
+        }));
+        
+        // Create DataTable container
+        const dtContainer = document.createElement('div');
+        dtContainer.id = 'expiryDetailsDataTable';
+        dtContainer.style.marginTop = '15px';
+        
+        // Replace the table with DataTable
+        const oldTable = container.querySelector('.details-table');
+        if (oldTable) {
+            oldTable.style.display = 'none';
+        }
+        container.appendChild(dtContainer);
+        
+        // Initialize DataTable
+        try {
+            const table = new DataTable('expiryDetailsDataTable', {
+                data: tableData,
+                columns: [
+                    { key: 'id', label: 'Subscription ID', sortable: true, width: '120px' },
+                    { key: 'customer_name', label: 'Customer Name', sortable: true, filterable: true },
+                    { key: 'customer_email', label: 'Email', sortable: true, filterable: true },
+                    { key: 'product_name', label: 'Product', sortable: true, filterable: true },
+                    { 
+                        key: 'amount', 
+                        label: 'Amount', 
+                        sortable: true, 
+                        type: 'currency',
+                        align: 'right',
+                        render: (value) => `₹${parseFloat(value || 0).toFixed(2)}`
+                    },
+                    { key: 'expiry_date', label: 'Expiry Date', sortable: true, type: 'date' }
+                ],
+                pagination: { enabled: true, pageSize: 25, pageSizeOptions: [10, 25, 50, 100] },
+                sorting: { enabled: true },
+                filtering: { enabled: true, global: true },
+                export: { enabled: true, formats: ['csv', 'excel', 'print'] },
+                showSearch: true,
+                showColumnToggle: true,
+                showExport: true
+            });
+            
+            window.expiryDetailsTable = table;
+        } catch (error) {
+            console.error('Error initializing DataTable for expiry details:', error);
+            // Fallback: show original table
+            if (oldTable) {
+                oldTable.style.display = 'table';
+            }
+        }
+    }
+    
     // Scroll to details
     container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 // Hide month details
 function hideMonthDetails() {
-    document.getElementById('monthDetailsContainer').innerHTML = '';
+    const container = document.getElementById('monthDetailsContainer');
+    if (window.expiryDetailsTable) {
+        window.expiryDetailsTable = null;
+    }
+    container.innerHTML = '';
 }
 
 // Reset filters

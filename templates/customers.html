@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Customers - Subscription SaaS</title>
     <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/datatable.css">
 </head>
 <body>
     <div class="container">
@@ -29,62 +30,299 @@
                 <div id="errorReportContent"></div>
             </div>
             
-            <div class="table-wrapper">
-            <table>
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Name</th>
-                        <th>Email</th>
-                        <th>Phone</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="customersTableBody">
-                    <tr>
-                        <td colspan="6" class="loading">Loading customers...</td>
-                    </tr>
-                </tbody>
-            </table>
-            </div>
+            <!-- DataTable Container -->
+            <div id="customersDataTable"></div>
         </main>
     </div>
 
-    <!-- Customer Modal -->
+    <!-- Customer Modal - Advanced UI -->
     <div id="customerModal" class="modal">
-        <div class="modal-content">
+        <div class="modal-content advanced-modal">
             <div class="modal-header">
-                <h3>Add/Edit Customer</h3>
+                <h3><span id="modalIcon">👤</span> <span id="modalTitle">Add Customer</span></h3>
                 <span class="close" onclick="closeModal('customerModal')">&times;</span>
             </div>
+            
+            <!-- Progress Indicator -->
+            <div class="form-progress">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="formProgress"></div>
+                </div>
+                <div class="progress-steps">
+                    <span class="step active" data-step="1">Basic</span>
+                    <span class="step" data-step="2">Company</span>
+                    <span class="step" data-step="3">Location</span>
+                    <span class="step" data-step="4">Business</span>
+                </div>
+            </div>
+            
             <form id="customerForm">
                 <input type="hidden" id="customerId" name="id">
-                <div class="form-group">
-                    <label for="customerName">Name *</label>
-                    <input type="text" id="customerName" name="name" required>
+                
+                <!-- Tab Navigation -->
+                <div class="form-tabs">
+                    <button type="button" class="tab-btn active" data-tab="basic" onclick="switchTab('basic')">
+                        <span class="tab-icon">👤</span>
+                        <span class="tab-label">Basic Info</span>
+                    </button>
+                    <button type="button" class="tab-btn" data-tab="company" onclick="switchTab('company')">
+                        <span class="tab-icon">🏢</span>
+                        <span class="tab-label">Company</span>
+                    </button>
+                    <button type="button" class="tab-btn" data-tab="location" onclick="switchTab('location')">
+                        <span class="tab-icon">📍</span>
+                        <span class="tab-label">Location</span>
+                    </button>
+                    <button type="button" class="tab-btn" data-tab="business" onclick="switchTab('business')">
+                        <span class="tab-icon">💼</span>
+                        <span class="tab-label">Business</span>
+                    </button>
                 </div>
-                <div class="form-group">
-                    <label for="customerEmail">Email *</label>
-                    <input type="email" id="customerEmail" name="email" required>
+                
+                <!-- Tab Content -->
+                <div class="tab-content-wrapper">
+                    <!-- Tab 1: Basic Information -->
+                    <div class="tab-content active" id="tab-basic">
+                        <div class="section-header">
+                            <span class="section-icon">👤</span>
+                            <h4>Basic Information</h4>
+                            <span class="required-badge">Required fields marked with *</span>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="customerName">
+                                    <span class="label-icon">👤</span>
+                                    Full Name <span class="required">*</span>
+                                </label>
+                                <input type="text" id="customerName" name="name" required 
+                                       placeholder="Enter customer full name"
+                                       onblur="validateField(this, 'name')">
+                                <span class="field-error" id="error-name"></span>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="customerEmail">
+                                    <span class="label-icon">📧</span>
+                                    Email Address <span class="required">*</span>
+                                </label>
+                                <input type="email" id="customerEmail" name="email" required 
+                                       placeholder="customer@example.com"
+                                       onblur="validateField(this, 'email')">
+                                <span class="field-error" id="error-email"></span>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="customerPhone">
+                                    <span class="label-icon">📱</span>
+                                    Phone Number
+                                </label>
+                                <input type="tel" id="customerPhone" name="phone" 
+                                       placeholder="+91 98765 43210"
+                                       onblur="validateField(this, 'phone')">
+                                <span class="field-error" id="error-phone"></span>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="customerAddress">
+                                    <span class="label-icon">🏠</span>
+                                    Address
+                                </label>
+                                <textarea id="customerAddress" name="address" 
+                                          placeholder="Enter complete address"
+                                          rows="3"></textarea>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="customerIsActive" name="is_active" checked>
+                                    <span class="checkmark"></span>
+                                    <span class="checkbox-text">Active Customer</span>
+                                </label>
+                                <small class="field-hint">Inactive customers won't appear in active subscriptions</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Tab 2: Company & Contact -->
+                    <div class="tab-content" id="tab-company">
+                        <div class="section-header">
+                            <span class="section-icon">🏢</span>
+                            <h4>Company & Contact Information</h4>
+                            <span class="optional-badge">All fields optional</span>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="customerCompanyName">
+                                    <span class="label-icon">🏢</span>
+                                    Company/Organization Name
+                                </label>
+                                <input type="text" id="customerCompanyName" name="company_name" 
+                                       placeholder="Enter company name">
+                                <small class="field-hint">Required for B2B customers</small>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="customerContactPerson">
+                                    <span class="label-icon">👔</span>
+                                    Contact Person
+                                </label>
+                                <input type="text" id="customerContactPerson" name="contact_person" 
+                                       placeholder="Name of primary contact person">
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="customerAlternateEmail">
+                                    <span class="label-icon">📧</span>
+                                    Alternate Email
+                                </label>
+                                <input type="email" id="customerAlternateEmail" name="alternate_email" 
+                                       placeholder="alternate@example.com"
+                                       onblur="validateField(this, 'email')">
+                                <span class="field-error" id="error-alternate-email"></span>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="customerAlternatePhone">
+                                    <span class="label-icon">📱</span>
+                                    Alternate Phone
+                                </label>
+                                <input type="tel" id="customerAlternatePhone" name="alternate_phone" 
+                                       placeholder="+91 98765 43210">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Tab 3: Location -->
+                    <div class="tab-content" id="tab-location">
+                        <div class="section-header">
+                            <span class="section-icon">📍</span>
+                            <h4>Location Information</h4>
+                            <span class="optional-badge">All fields optional</span>
+                        </div>
+                        
+                        <div class="form-row grid-2">
+                            <div class="form-group">
+                                <label for="customerCity">
+                                    <span class="label-icon">🏙️</span>
+                                    City
+                                </label>
+                                <input type="text" id="customerCity" name="city" 
+                                       placeholder="Enter city name">
+                            </div>
+                            <div class="form-group">
+                                <label for="customerState">
+                                    <span class="label-icon">🗺️</span>
+                                    State
+                                </label>
+                                <input type="text" id="customerState" name="state" 
+                                       placeholder="Enter state name">
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="customerPincode">
+                                    <span class="label-icon">📮</span>
+                                    Pincode/ZIP Code
+                                </label>
+                                <input type="text" id="customerPincode" name="pincode" maxlength="10" 
+                                       placeholder="400001"
+                                       pattern="[0-9]{6}"
+                                       onblur="validateField(this, 'pincode')">
+                                <span class="field-error" id="error-pincode"></span>
+                                <small class="field-hint">6-digit pincode (e.g., 400001)</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Tab 4: Business Information -->
+                    <div class="tab-content" id="tab-business">
+                        <div class="section-header">
+                            <span class="section-icon">💼</span>
+                            <h4>Business Information</h4>
+                            <span class="optional-badge">All fields optional</span>
+                        </div>
+                        
+                        <div class="form-row grid-2">
+                            <div class="form-group">
+                                <label for="customerType">
+                                    <span class="label-icon">🏷️</span>
+                                    Customer Type
+                                </label>
+                                <select id="customerType" name="customer_type" onchange="updateFormBasedOnType()">
+                                    <option value="Individual">Individual</option>
+                                    <option value="B2B">B2B (Business to Business)</option>
+                                    <option value="B2C">B2C (Business to Consumer)</option>
+                                </select>
+                                <small class="field-hint">Select customer category</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="customerTier">
+                                    <span class="label-icon">⭐</span>
+                                    Customer Tier
+                                </label>
+                                <select id="customerTier" name="customer_tier">
+                                    <option value="Basic">Basic</option>
+                                    <option value="Standard" selected>Standard</option>
+                                    <option value="Premium">Premium</option>
+                                    <option value="Enterprise">Enterprise</option>
+                                </select>
+                                <small class="field-hint">Pricing and feature tier</small>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="customerGST">
+                                    <span class="label-icon">🧾</span>
+                                    GST Number
+                                    <span class="gst-required" id="gstRequired" style="display: none;">*</span>
+                                </label>
+                                <input type="text" id="customerGST" name="gst_number" maxlength="15" 
+                                       placeholder="27AABCU9603R1ZX"
+                                       style="text-transform: uppercase;"
+                                       oninput="this.value = this.value.toUpperCase()"
+                                       onblur="validateGST(this)">
+                                <span class="field-error" id="error-gst"></span>
+                                <small class="field-hint">
+                                    Format: 15 characters (2 state + 10 PAN + check digit + Z + A)
+                                    <br>Example: 27AABCU9603R1ZX
+                                </small>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label for="customerPhone">Phone</label>
-                    <input type="tel" id="customerPhone" name="phone">
-                </div>
-                <div class="form-group">
-                    <label for="customerAddress">Address</label>
-                    <textarea id="customerAddress" name="address"></textarea>
-                </div>
-                <div class="form-group">
-                    <label>
-                        <input type="checkbox" id="customerIsActive" name="is_active" checked>
-                        Active
-                    </label>
-                </div>
+                
+                <!-- Form Actions -->
                 <div class="form-actions">
-                    <button type="button" class="btn btn-secondary" onclick="closeModal('customerModal')">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Save</button>
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('customerModal')">
+                        <span>❌</span> Cancel
+                    </button>
+                    <button type="button" class="btn btn-info" id="prevTabBtn" onclick="previousTab()" style="display: none;">
+                        <span>⬅️</span> Previous
+                    </button>
+                    <button type="button" class="btn btn-info" id="nextTabBtn" onclick="nextTab()">
+                        <span>Next</span> ➡️
+                    </button>
+                    <button type="submit" class="btn btn-primary" id="submitBtn">
+                        <span>💾</span> Save Customer
+                    </button>
                 </div>
             </form>
         </div>
@@ -119,6 +357,8 @@
 
     <script src="/static/js/app.js"></script>
     <script src="/static/js/auth.js"></script>
+    <script src="/static/js/datatable.js"></script>
+    <script src="/static/js/console_error_checker.js"></script>
     <script>
         // Set user info for JavaScript
         window.isLoggedIn = function() { return true; };
@@ -126,6 +366,105 @@
         
         // Make loadCustomers globally accessible
         window.loadCustomers = window.loadCustomers || loadCustomers;
+        
+        // DataTable initialization for Customers
+        async function initCustomersDataTable() {
+            try {
+                const headers = window.getAuthHeaders ? window.getAuthHeaders() : {
+                    'Authorization': `Bearer ${window.getToken ? window.getToken() : localStorage.getItem('access_token')}`
+                };
+                
+                const response = await fetch(`${window.API_BASE || '/api'}/customers/`, {
+                    headers: headers,
+                    credentials: 'include'
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                
+                const customers = await response.json();
+                
+                const table = new DataTable('customersDataTable', {
+                    data: customers,
+                    columns: [
+                        { key: 'id', label: 'ID', sortable: true, width: '80px', align: 'center' },
+                        { key: 'name', label: 'Name', sortable: true, filterable: true },
+                        { key: 'company_name', label: 'Company', sortable: true, filterable: true },
+                        { key: 'email', label: 'Email', sortable: true, filterable: true },
+                        { key: 'phone', label: 'Phone', sortable: true, filterable: true },
+                        { 
+                            key: 'city', 
+                            label: 'Location', 
+                            sortable: true,
+                            render: (value, row) => {
+                                const city = row.city || '';
+                                const state = row.state || '';
+                                return city && state ? `${city}, ${state}` : (city || state || '-');
+                            }
+                        },
+                        { 
+                            key: 'customer_type', 
+                            label: 'Type/Tier', 
+                            sortable: true,
+                            render: (value, row) => {
+                                const type = row.customer_type || 'Individual';
+                                const tier = row.customer_tier || 'Standard';
+                                return `${type}/${tier}`;
+                            }
+                        },
+                        { 
+                            key: 'is_active', 
+                            label: 'Status', 
+                            sortable: true, 
+                            filterable: true,
+                            type: 'badge',
+                            render: (value) => value ? 'Active' : 'Inactive'
+                        },
+                        { 
+                            key: 'actions', 
+                            label: 'Actions', 
+                            sortable: false,
+                            width: '150px',
+                            render: (value, row) => {
+                                const canEdit = window.canEditDelete ? window.canEditDelete() : true;
+                                let html = '';
+                                if (canEdit) {
+                                    html += `<button class="btn btn-secondary" onclick="editCustomer(${row.id})">Edit</button> `;
+                                    html += `<button class="btn btn-danger" onclick="deleteCustomer(${row.id})">Delete</button>`;
+                                }
+                                return html;
+                            }
+                        }
+                    ],
+                    pagination: { enabled: true, pageSize: 25, pageSizeOptions: [10, 25, 50, 100] },
+                    sorting: { enabled: true },
+                    filtering: { enabled: true, global: true },
+                    export: { enabled: true, formats: ['csv', 'excel', 'print'] },
+                    showSearch: true,
+                    showColumnToggle: true,
+                    showExport: true
+                });
+                
+                window.customersTable = table;
+            } catch (error) {
+                console.error('Error initializing customers table:', error);
+                showAlert('Error loading customers: ' + error.message, 'error');
+            }
+        }
+        
+        function refreshCustomersDataTable() {
+            if (window.customersTable) {
+                window.customersTable.refresh();
+            } else {
+                initCustomersDataTable();
+            }
+        }
+        
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            initCustomersDataTable();
+        });
         
         // Import functionality
         document.getElementById('importForm')?.addEventListener('submit', async function(e) {
@@ -166,7 +505,14 @@
                     }
                     closeModal('importModal');
                     fileInput.value = '';
-                    loadCustomers(); // Reload customers list
+                    // Reload customers list
+                    if (typeof refreshCustomersDataTable === 'function') {
+                        refreshCustomersDataTable();
+                    } else if (window.customersTable && typeof window.customersTable.refresh === 'function') {
+                        window.customersTable.refresh();
+                    } else if (typeof loadCustomers === 'function') {
+                        loadCustomers();
+                    }
                 } else {
                     showAlert(result.detail || 'Import failed', 'error');
                 }
@@ -201,6 +547,201 @@
         }
         
         window.closeErrorReport = closeErrorReport;
+        
+        // Advanced Form Functions
+        let currentTab = 1;
+        const totalTabs = 4;
+        const tabs = ['basic', 'company', 'location', 'business'];
+        
+        function switchTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            // Remove active class from all tab buttons
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Show selected tab
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+            document.querySelector(`[data-tab="${tabName}"]`).classList.add('active');
+            
+            // Update current tab index
+            currentTab = tabs.indexOf(tabName) + 1;
+            updateProgress();
+            updateNavigationButtons();
+        }
+        
+        function nextTab() {
+            if (currentTab < totalTabs) {
+                switchTab(tabs[currentTab]);
+            }
+        }
+        
+        function previousTab() {
+            if (currentTab > 1) {
+                switchTab(tabs[currentTab - 2]);
+            }
+        }
+        
+        function updateProgress() {
+            const progress = (currentTab / totalTabs) * 100;
+            document.getElementById('formProgress').style.width = progress + '%';
+            
+            // Update step indicators
+            document.querySelectorAll('.progress-steps .step').forEach((step, index) => {
+                if (index + 1 <= currentTab) {
+                    step.classList.add('active');
+                } else {
+                    step.classList.remove('active');
+                }
+            });
+        }
+        
+        function updateNavigationButtons() {
+            const prevBtn = document.getElementById('prevTabBtn');
+            const nextBtn = document.getElementById('nextTabBtn');
+            const submitBtn = document.getElementById('submitBtn');
+            
+            if (currentTab === 1) {
+                prevBtn.style.display = 'none';
+                nextBtn.style.display = 'flex';
+                submitBtn.style.display = 'none';
+            } else if (currentTab === totalTabs) {
+                prevBtn.style.display = 'flex';
+                nextBtn.style.display = 'none';
+                submitBtn.style.display = 'flex';
+            } else {
+                prevBtn.style.display = 'flex';
+                nextBtn.style.display = 'flex';
+                submitBtn.style.display = 'none';
+            }
+        }
+        
+        function validateField(field, type) {
+            const errorElement = document.getElementById(`error-${field.id}`);
+            let isValid = true;
+            let errorMessage = '';
+            
+            if (type === 'email') {
+                const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                if (field.value && !emailRegex.test(field.value)) {
+                    isValid = false;
+                    errorMessage = 'Please enter a valid email address';
+                }
+            } else if (type === 'phone') {
+                const phoneRegex = /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/;
+                if (field.value && !phoneRegex.test(field.value.replace(/\s/g, ''))) {
+                    isValid = false;
+                    errorMessage = 'Please enter a valid phone number';
+                }
+            } else if (type === 'pincode') {
+                const pincodeRegex = /^[0-9]{6}$/;
+                if (field.value && !pincodeRegex.test(field.value)) {
+                    isValid = false;
+                    errorMessage = 'Pincode must be 6 digits';
+                }
+            } else if (type === 'name') {
+                if (field.value.trim().length < 2) {
+                    isValid = false;
+                    errorMessage = 'Name must be at least 2 characters';
+                }
+            }
+            
+            if (errorElement) {
+                errorElement.textContent = errorMessage;
+            }
+            
+            if (isValid) {
+                field.style.borderColor = '#28a745';
+            } else {
+                field.style.borderColor = '#dc3545';
+            }
+            
+            return isValid;
+        }
+        
+        function validateGST(field) {
+            const errorElement = document.getElementById('error-gst');
+            const gstRegex = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+            
+            if (field.value && !gstRegex.test(field.value.toUpperCase())) {
+                if (errorElement) {
+                    errorElement.textContent = 'Invalid GST format. Expected: 15 characters (e.g., 27AABCU9603R1ZX)';
+                }
+                field.style.borderColor = '#dc3545';
+                return false;
+            } else {
+                if (errorElement) {
+                    errorElement.textContent = '';
+                }
+                if (field.value) {
+                    field.style.borderColor = '#28a745';
+                } else {
+                    field.style.borderColor = '#e0e0e0';
+                }
+                return true;
+            }
+        }
+        
+        function updateFormBasedOnType() {
+            const customerType = document.getElementById('customerType').value;
+            const gstRequired = document.getElementById('gstRequired');
+            const companyNameField = document.getElementById('customerCompanyName');
+            
+            if (customerType === 'B2B') {
+                if (gstRequired) gstRequired.style.display = 'inline';
+                if (companyNameField) {
+                    companyNameField.placeholder = 'Required for B2B customers';
+                    companyNameField.style.borderColor = '#ffc107';
+                }
+            } else {
+                if (gstRequired) gstRequired.style.display = 'none';
+                if (companyNameField) {
+                    companyNameField.placeholder = 'Enter company name';
+                    companyNameField.style.borderColor = '#e0e0e0';
+                }
+            }
+        }
+        
+        // Override openModal to reset form state
+        const originalOpenModal = window.openModal;
+        window.openModal = function(modalId) {
+            if (modalId === 'customerModal') {
+                // Reset form
+                currentTab = 1;
+                switchTab('basic');
+                updateProgress();
+                updateNavigationButtons();
+                
+                // Reset modal title
+                const customerId = document.getElementById('customerId').value;
+                if (customerId) {
+                    document.getElementById('modalTitle').textContent = 'Edit Customer';
+                    document.getElementById('modalIcon').textContent = '✏️';
+                } else {
+                    document.getElementById('modalTitle').textContent = 'Add Customer';
+                    document.getElementById('modalIcon').textContent = '👤';
+                }
+                
+                // Clear all errors
+                document.querySelectorAll('.field-error').forEach(el => {
+                    el.textContent = '';
+                });
+            }
+            if (originalOpenModal) {
+                originalOpenModal(modalId);
+            } else {
+                document.getElementById(modalId).style.display = 'block';
+            }
+        };
+        
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            updateNavigationButtons();
+        });
     </script>
 </body>
 </html>

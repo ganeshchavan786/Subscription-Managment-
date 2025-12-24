@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Subscriptions - Subscription SaaS</title>
     <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/datatable.css">
 </head>
 <body>
     <div class="container">
@@ -32,28 +33,8 @@
                 <div id="errorReportContent"></div>
             </div>
             
-            <div class="table-wrapper">
-            <table>
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Customer</th>
-                        <th>Product</th>
-                        <th>Status</th>
-                        <th>Start Date</th>
-                        <th>End Date</th>
-                        <th>Next Billing</th>
-                        <th>Amount</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="subscriptionsTableBody">
-                    <tr>
-                        <td colspan="9" class="loading">Loading subscriptions...</td>
-                    </tr>
-                </tbody>
-            </table>
-            </div>
+            <!-- DataTable Container -->
+            <div id="subscriptionsDataTable"></div>
         </main>
     </div>
 
@@ -61,51 +42,315 @@
     <div id="subscriptionModal" class="modal">
         <div class="modal-content">
             <div class="modal-header">
-                <h3>Add/Edit Subscription</h3>
+                <h3><span id="subscriptionModalIcon">📋</span> <span id="subscriptionModalTitle">Add Subscription</span></h3>
                 <span class="close" onclick="closeModal('subscriptionModal')">&times;</span>
             </div>
+            
             <form id="subscriptionForm">
                 <input type="hidden" id="subscriptionId" name="id">
-                <div class="form-group">
-                    <label for="subscriptionCustomerId">Customer *</label>
-                    <select id="subscriptionCustomerId" name="customer_id" required>
-                        <option value="">Select Customer</option>
-                    </select>
+                
+                <!-- Single Page Form (No Tabs) -->
+                <div class="form-content-wrapper">
+                    <!-- Basic Information Section -->
+                    <div class="form-section">
+                        <div class="section-header">
+                            <span class="section-icon">📋</span>
+                            <h4>Basic Information</h4>
+                            <span class="required-badge">Required fields marked with *</span>
+                        </div>
+                        
+                        <!-- Flow Instructions -->
+                        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+                            <h4 style="margin: 0 0 10px 0; font-size: 14px; display: flex; align-items: center; gap: 8px;">
+                                <span>📝</span> <span>Subscription Creation Flow</span>
+                            </h4>
+                            <div style="font-size: 12px; line-height: 1.8;">
+                                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 5px;">
+                                    <span style="background: rgba(255,255,255,0.3); padding: 4px 8px; border-radius: 4px; font-weight: bold;">Step 1</span>
+                                    <span>👉 Select <strong>Customer</strong></span>
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 5px;">
+                                    <span style="background: rgba(255,255,255,0.3); padding: 4px 8px; border-radius: 4px; font-weight: bold;">Step 2</span>
+                                    <span>👉 Select <strong>Product</strong> → <strong>Billing Cycle</strong> auto-fills</span>
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 5px;">
+                                    <span style="background: rgba(255,255,255,0.3); padding: 4px 8px; border-radius: 4px; font-weight: bold;">Step 3</span>
+                                    <span>👉 Enter <strong>Number of Users</strong></span>
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 5px;">
+                                    <span style="background: rgba(255,255,255,0.3); padding: 4px 8px; border-radius: 4px; font-weight: bold;">Step 4</span>
+                                    <span>👉 <strong>Start Date</strong> auto-fills with current date</span>
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <span style="background: rgba(255,255,255,0.3); padding: 4px 8px; border-radius: 4px; font-weight: bold;">Step 5</span>
+                                    <span>👉 <strong>End Date</strong> & <strong>Next Billing</strong> auto-calculate based on Billing Cycle</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="subscriptionCustomerId">
+                                    <span class="label-icon">👤</span>
+                                    Customer <span class="required">*</span>
+                                </label>
+                                <select id="subscriptionCustomerId" name="customer_id" required 
+                                        onchange="updateSubscriptionFormBasedOnCustomer()">
+                                    <option value="">Select Customer</option>
+                                </select>
+                                <span class="field-error" id="error-subscription-customer"></span>
+                                <small class="field-hint">Step 1: Select customer for this subscription</small>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="subscriptionProductId">
+                                    <span class="label-icon">📦</span>
+                                    Product <span class="required">*</span>
+                                </label>
+                                <select id="subscriptionProductId" name="product_id" required 
+                                        onchange="updateSubscriptionFormBasedOnProduct()">
+                                    <option value="">Select Product</option>
+                                </select>
+                                <span class="field-error" id="error-subscription-product"></span>
+                                <small class="field-hint">Step 2: Product selection will auto-fill Billing Cycle, Currency, Tax Rate, and Setup Fee</small>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row grid-2">
+                            <div class="form-group">
+                                <label for="subscriptionBillingCycle">
+                                    <span class="label-icon">🔄</span>
+                                    Billing Cycle <span class="required">*</span>
+                                </label>
+                                <select id="subscriptionBillingCycle" name="billing_cycle" required
+                                        onchange="calculateSubscriptionDates(); calculateSubscriptionPricing();">
+                                    <option value="">Select Billing Cycle</option>
+                                    <option value="monthly">Monthly</option>
+                                    <option value="quarterly">Quarterly (3 Months)</option>
+                                    <option value="semi-annual">Semi-Annual (6 Months)</option>
+                                    <option value="yearly">Yearly (12 Months)</option>
+                                    <option value="one-time">One-Time</option>
+                                </select>
+                                <small class="field-hint">Auto-filled from product (Step 2)</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="subscriptionNumUsers">
+                                    <span class="label-icon">👥</span>
+                                    Number of Users/Seats <span class="required">*</span>
+                                </label>
+                                <input type="number" id="subscriptionNumUsers" name="num_users" min="1" value="1" required
+                                       onchange="calculateSubscriptionPricing()">
+                                <small class="field-hint">Step 3: Enter number of users (required for per-user pricing)</small>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row grid-2">
+                            <div class="form-group">
+                                <label for="subscriptionStartDate">
+                                    <span class="label-icon">📅</span>
+                                    Start Date <span class="required">*</span>
+                                </label>
+                                <input type="date" id="subscriptionStartDate" name="start_date" required
+                                       onchange="calculateSubscriptionDates()">
+                                <span class="field-error" id="error-subscription-start-date"></span>
+                                <small class="field-hint">Step 4: Auto-fills with current date, or select manually</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="subscriptionStatus">
+                                    <span class="label-icon">📊</span>
+                                    Status
+                                </label>
+                                <select id="subscriptionStatus" name="status" onchange="updateSubscriptionFormBasedOnStatus()">
+                                    <option value="active">Active</option>
+                                    <option value="cancelled">Cancelled</option>
+                                    <option value="expired">Expired</option>
+                                    <option value="suspended">Suspended</option>
+                                </select>
+                                <small class="field-hint">Default: Active</small>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row grid-2">
+                            <div class="form-group">
+                                <label for="subscriptionEndDate">
+                                    <span class="label-icon">📅</span>
+                                    End Date
+                                </label>
+                                <input type="date" id="subscriptionEndDate" name="end_date" readonly
+                                       style="background: #e9ecef;">
+                                <small class="field-hint" style="color: #28a745; font-weight: 500;">
+                                    Step 5: Auto-calculated based on Billing Cycle
+                                    <br>Monthly: +30 days | Quarterly: +90 days | Semi-Annual: +180 days | Yearly: +365 days
+                                </small>
+                            </div>
+                            <div class="form-group">
+                                <label for="subscriptionNextBillingDate">
+                                    <span class="label-icon">🔄</span>
+                                    Next Billing Date
+                                </label>
+                                <input type="date" id="subscriptionNextBillingDate" name="next_billing_date" readonly
+                                       style="background: #e9ecef;">
+                                <small class="field-hint" style="color: #28a745; font-weight: 500;">
+                                    Step 5: Auto-calculated based on Billing Cycle
+                                    <br>Calculated from Start Date + Billing Cycle period
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Pricing Information Section -->
+                    <div class="form-section" style="margin-top: 30px;">
+                        <div class="section-header">
+                            <span class="section-icon">💰</span>
+                            <h4>Pricing Information</h4>
+                            <span class="optional-badge">Auto-calculated from product</span>
+                        </div>
+                        
+                        <div class="form-row grid-2">
+                            <div class="form-group">
+                                <label for="subscriptionCurrency">
+                                    <span class="label-icon">💱</span>
+                                    Currency
+                                </label>
+                                <select id="subscriptionCurrency" name="currency">
+                                    <option value="INR" selected>INR (₹)</option>
+                                    <option value="USD">USD ($)</option>
+                                    <option value="EUR">EUR (€)</option>
+                                    <option value="GBP">GBP (£)</option>
+                                </select>
+                                <small class="field-hint">Auto-filled from product</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="subscriptionTaxRate">
+                                    <span class="label-icon">🧾</span>
+                                    Tax/GST Rate (%)
+                                </label>
+                                <input type="number" id="subscriptionTaxRate" name="tax_rate" step="0.01" min="0" max="100" 
+                                       value="0" onchange="calculateSubscriptionPricing()">
+                                <small class="field-hint">Auto-filled from product</small>
+                            </div>
+                        </div>
+                        
+                        <div class="pricing-breakdown" style="background: #f8f9fa; padding: 15px; border-radius: 6px; margin: 15px 0;">
+                            <h4 style="margin: 0 0 10px 0; font-size: 14px; color: #495057;">💰 Pricing Breakdown</h4>
+                            <div class="form-row grid-2">
+                                <div class="form-group">
+                                    <label for="subscriptionBaseAmount">
+                                        <span class="label-icon">💵</span>
+                                        Base Amount
+                                    </label>
+                                    <input type="number" id="subscriptionBaseAmount" name="base_amount" step="0.01" min="0" 
+                                           readonly style="background: #e9ecef;">
+                                    <small class="field-hint">Base price from product</small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="subscriptionUserAmount">
+                                        <span class="label-icon">👥</span>
+                                        User Amount
+                                    </label>
+                                    <input type="number" id="subscriptionUserAmount" name="user_amount" step="0.01" min="0" 
+                                           readonly style="background: #e9ecef;">
+                                    <small class="field-hint">Additional cost for extra users</small>
+                                </div>
+                            </div>
+                            <div class="form-row grid-2">
+                                <div class="form-group">
+                                    <label for="subscriptionSetupFee">
+                                        <span class="label-icon">💳</span>
+                                        Setup Fee
+                                    </label>
+                                    <input type="number" id="subscriptionSetupFee" name="setup_fee" step="0.01" min="0" 
+                                           readonly style="background: #e9ecef;">
+                                    <small class="field-hint">One-time setup fee</small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="subscriptionTaxAmount">
+                                        <span class="label-icon">🧾</span>
+                                        Tax Amount
+                                    </label>
+                                    <input type="number" id="subscriptionTaxAmount" name="tax_amount" step="0.01" min="0" 
+                                           readonly style="background: #e9ecef;">
+                                    <small class="field-hint">Calculated tax</small>
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="subscriptionAmount">
+                                        <span class="label-icon">💰</span>
+                                        Total Amount <span class="required">*</span>
+                                    </label>
+                                    <input type="number" id="subscriptionAmount" name="amount" step="0.01" min="0" required
+                                           readonly style="background: #d4edda; font-weight: bold; font-size: 16px;">
+                                    <small class="field-hint" style="color: #28a745; font-weight: 500;">Total: Base + Users + Tax + Setup</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Additional Details Section -->
+                    <div class="form-section" style="margin-top: 30px;">
+                        <div class="section-header">
+                            <span class="section-icon">📊</span>
+                            <h4>Additional Details</h4>
+                            <span class="optional-badge">All fields optional</span>
+                        </div>
+                        
+                        <div id="cancellationFields" style="display: none;">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="subscriptionCancellationDate">
+                                        <span class="label-icon">❌</span>
+                                        Cancellation Date
+                                    </label>
+                                    <input type="date" id="subscriptionCancellationDate" name="cancellation_date" readonly
+                                           style="background: #e9ecef;">
+                                    <small class="field-hint">Auto-set when status changes to cancelled</small>
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="subscriptionCancellationReason">
+                                        <span class="label-icon">📝</span>
+                                        Cancellation Reason
+                                    </label>
+                                    <textarea id="subscriptionCancellationReason" name="cancellation_reason" 
+                                              placeholder="Enter reason for cancellation"
+                                              rows="3"></textarea>
+                                    <small class="field-hint">Required when cancelling subscription</small>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div id="renewalFields" style="display: none;">
+                            <div class="form-row grid-2">
+                                <div class="form-group">
+                                    <label for="subscriptionRenewalCount">
+                                        <span class="label-icon">🔄</span>
+                                        Renewal Count
+                                    </label>
+                                    <input type="number" id="subscriptionRenewalCount" name="renewal_count" min="0" value="0" 
+                                           readonly style="background: #e9ecef;">
+                                    <small class="field-hint">Number of times subscription has renewed</small>
+                                </div>
+                                <div class="form-group">
+                                    <label for="subscriptionLastRenewalDate">
+                                        <span class="label-icon">📅</span>
+                                        Last Renewal Date
+                                    </label>
+                                    <input type="date" id="subscriptionLastRenewalDate" name="last_renewal_date" 
+                                           readonly style="background: #e9ecef;">
+                                    <small class="field-hint">Date of last renewal</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label for="subscriptionProductId">Product *</label>
-                    <select id="subscriptionProductId" name="product_id" required>
-                        <option value="">Select Product</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label for="subscriptionStartDate">Start Date *</label>
-                    <input type="date" id="subscriptionStartDate" name="start_date" required>
-                </div>
-                <div class="form-group">
-                    <label for="subscriptionStatus">Status</label>
-                    <select id="subscriptionStatus" name="status">
-                        <option value="active">Active</option>
-                        <option value="cancelled">Cancelled</option>
-                        <option value="expired">Expired</option>
-                        <option value="suspended">Suspended</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label for="subscriptionEndDate">End Date</label>
-                    <input type="date" id="subscriptionEndDate" name="end_date">
-                </div>
-                <div class="form-group">
-                    <label for="subscriptionNextBillingDate">Next Billing Date</label>
-                    <input type="date" id="subscriptionNextBillingDate" name="next_billing_date">
-                </div>
-                <div class="form-group">
-                    <label for="subscriptionAmount">Amount (₹)</label>
-                    <input type="number" id="subscriptionAmount" name="amount" step="0.01" min="0">
-                </div>
-                <div class="form-actions">
+                
+                <div class="form-actions" style="margin-top: 30px; border-top: 2px solid #e9ecef; padding-top: 20px;">
                     <button type="button" class="btn btn-secondary" onclick="closeModal('subscriptionModal')">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Save</button>
+                    <button type="submit" class="btn btn-primary">Save Subscription</button>
                 </div>
             </form>
         </div>
@@ -140,10 +385,131 @@
 
     <script src="/static/js/app.js"></script>
     <script src="/static/js/auth.js"></script>
+    <script src="/static/js/datatable.js"></script>
+    <script src="/static/js/console_error_checker.js"></script>
     <script>
         // Set user info for JavaScript
         window.isLoggedIn = function() { return true; };
         window.userRole = {% if user_role %}"{{ user_role }}"{% else %}null{% endif %};
+        
+        // Initialize DataTable for Subscriptions
+        async function initSubscriptionsDataTable() {
+            try {
+                const headers = window.getAuthHeaders ? window.getAuthHeaders() : {
+                    'Authorization': `Bearer ${window.getToken ? window.getToken() : localStorage.getItem('access_token')}`
+                };
+                
+                const response = await fetch(`${window.API_BASE || '/api'}/subscriptions/`, {
+                    headers: headers,
+                    credentials: 'include'
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                
+                const subscriptions = await response.json();
+                
+                const table = new DataTable('subscriptionsDataTable', {
+                    data: subscriptions,
+                    columns: [
+                        { key: 'id', label: 'ID', sortable: true, width: '80px', align: 'center' },
+                        { key: 'start_date', label: 'Date', sortable: true, type: 'date', width: '120px' },
+                        { 
+                            key: 'customer.name', 
+                            label: 'Customer', 
+                            sortable: true, 
+                            filterable: true,
+                            render: (value, row) => row.customer?.name || 'N/A'
+                        },
+                        { 
+                            key: 'product.name', 
+                            label: 'Product', 
+                            sortable: true, 
+                            filterable: true,
+                            render: (value, row) => row.product?.name || 'N/A'
+                        },
+                        { key: 'status', label: 'Status', sortable: true, filterable: true, type: 'badge', width: '100px' },
+                        { key: 'num_users', label: 'Users', sortable: true, type: 'number', align: 'center', width: '80px' },
+                        { key: 'billing_cycle', label: 'Billing', sortable: true, filterable: true, width: '100px' },
+                        { key: 'currency', label: 'Currency', width: '80px', align: 'center' },
+                        { 
+                            key: 'base_amount', 
+                            label: 'Base', 
+                            sortable: true, 
+                            type: 'currency', 
+                            align: 'right', 
+                            width: '120px',
+                            render: (value, row) => {
+                                const amount = row.base_amount || row.amount || 0;
+                                return `₹${parseFloat(amount).toFixed(2)}`;
+                            }
+                        },
+                        { 
+                            key: 'tax_amount', 
+                            label: 'Tax', 
+                            sortable: true, 
+                            type: 'currency', 
+                            align: 'right', 
+                            width: '120px',
+                            render: (value) => `₹${parseFloat(value || 0).toFixed(2)}`
+                        },
+                        { 
+                            key: 'amount', 
+                            label: 'Total', 
+                            sortable: true, 
+                            type: 'currency', 
+                            align: 'right', 
+                            width: '120px',
+                            render: (value) => `₹${parseFloat(value || 0).toFixed(2)}`
+                        },
+                        { key: 'end_date', label: 'End Date', sortable: true, type: 'date', width: '120px' },
+                        { key: 'next_billing_date', label: 'Next Billing', sortable: true, type: 'date', width: '120px' },
+                        { key: 'renewal_count', label: 'Renewals', sortable: true, type: 'number', align: 'center', width: '100px' },
+                        {
+                            key: 'actions',
+                            label: 'Actions',
+                            sortable: false,
+                            width: '150px',
+                            align: 'center',
+                            render: (value, row) => {
+                                const canEdit = window.userRole === 'admin' || window.userRole === 'staff';
+                                if (!canEdit) return '-';
+                                return `
+                                    <button class="btn btn-secondary" onclick="editSubscription(${row.id})" style="padding: 4px 8px; font-size: 12px;">Edit</button>
+                                    <button class="btn btn-danger" onclick="deleteSubscription(${row.id})" style="padding: 4px 8px; font-size: 12px;">Delete</button>
+                                `;
+                            }
+                        }
+                    ],
+                    pagination: { enabled: true, pageSize: 25, pageSizeOptions: [10, 25, 50, 100] },
+                    sorting: { enabled: true },
+                    filtering: { enabled: true, global: true },
+                    export: { enabled: true, formats: ['csv', 'excel', 'print'] },
+                    showSearch: true,
+                    showColumnToggle: true,
+                    showExport: true
+                });
+                
+                window.subscriptionsTable = table;
+            } catch (error) {
+                console.error('Error initializing subscriptions table:', error);
+                showAlert('Error loading subscriptions: ' + error.message, 'error');
+            }
+        }
+        
+        function refreshSubscriptionsTable() {
+            if (window.subscriptionsTable) {
+                window.subscriptionsTable.refresh();
+            } else {
+                initSubscriptionsDataTable();
+            }
+        }
+        
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            initSubscriptionsDataTable();
+        });
         
         // Import functionality
         document.getElementById('importForm')?.addEventListener('submit', async function(e) {

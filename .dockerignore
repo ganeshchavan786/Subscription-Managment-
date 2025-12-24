@@ -1,34 +1,27 @@
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
+# Git
+.git
+.gitignore
+.github
 
-# Virtual Environment
-venv/
-env/
-ENV/
+# Python
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+*.egg
+*.egg-info
+dist
+build
 .venv
+venv
+env
+ENV
 
 # IDE
-.vscode/
-.idea/
+.vscode
+.idea
 *.swp
 *.swo
 *~
@@ -37,47 +30,46 @@ ENV/
 .DS_Store
 Thumbs.db
 
-# Git
-.git/
-.gitignore
-.gitattributes
+# Documentation
+docs/*.md
+!docs/DOCKER_QUICK_START.md
 
-# Documentation (keep only essential)
-docs/
-*.md
-!README.md
+# Scripts (keep only essential)
+scripts/*.py
+scripts/*.sh
+scripts/*.bat
+!scripts/migrate_*.py
 
-# Scripts
-*.bat
-*.sh
-*.ps1
+# Test files
+tests
+test_*.py
+*_test.py
+
+# Logs
+*.log
+logs
 
 # Database (will be mounted as volume)
 *.db
 *.db-journal
 
-# Logs
-*.log
-logs/
+# Temporary files
+tmp
+temp
+*.tmp
 
-# Environment
+# Environment files (sensitive)
 .env
 .env.local
 .env.*.local
 
-# Testing
-.pytest_cache/
+# Node modules (if any)
+node_modules
+
+# Coverage reports
+htmlcov
 .coverage
-htmlcov/
-.tox/
+.coverage.*
 
-# Docker
-Dockerfile
-docker-compose.yml
-.dockerignore
-
-# Other
-node_modules/
-npm-debug.log
-yarn-error.log
-
+# Jupyter
+.ipynb_checkpoints

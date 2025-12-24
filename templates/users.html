@@ -6,6 +6,7 @@
     <title>User Management - Subscription SaaS</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/datatable.css">
 </head>
 <body>
     <div class="container">
@@ -18,27 +19,8 @@
             
             <div id="alert" class="alert"></div>
             
-            <div class="table-wrapper">
-            <table>
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Name</th>
-                        <th>Email</th>
-                        <th>Role</th>
-                        <th>Customer</th>
-                        <th>Status</th>
-                        <th>Last Login</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="usersTableBody">
-                    <tr>
-                        <td colspan="8" class="loading">Loading users...</td>
-                    </tr>
-                </tbody>
-            </table>
-            </div>
+            <!-- DataTable Container -->
+            <div id="usersDataTable"></div>
         </main>
     </div>
 
@@ -99,10 +81,112 @@
     <script src="/static/js/app.js"></script>
     <script src="/static/js/auth.js"></script>
     <script src="/static/js/users.js"></script>
+    <script src="/static/js/datatable.js"></script>
+    <script src="/static/js/console_error_checker.js"></script>
     <script>
         // Set user info for JavaScript
         window.isLoggedIn = function() { return true; };
         window.userRole = {% if user_role %}"{{ user_role }}"{% else %}null{% endif %};
+        
+        // Initialize DataTable for Users
+        async function initUsersDataTable() {
+            try {
+                const headers = window.getAuthHeaders ? window.getAuthHeaders() : {
+                    'Authorization': `Bearer ${window.getToken ? window.getToken() : localStorage.getItem('access_token')}`
+                };
+                
+                const response = await fetch(`${window.API_BASE || '/api'}/users/`, {
+                    headers: headers,
+                    credentials: 'include'
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                
+                const users = await response.json();
+                
+                const table = new DataTable('usersDataTable', {
+                    data: users,
+                    columns: [
+                        { key: 'id', label: 'ID', sortable: true, width: '80px', align: 'center' },
+                        { key: 'full_name', label: 'Name', sortable: true, filterable: true, render: (value) => value || 'N/A' },
+                        { key: 'email', label: 'Email', sortable: true, filterable: true },
+                        { 
+                            key: 'role', 
+                            label: 'Role', 
+                            sortable: true, 
+                            filterable: true,
+                            type: 'badge',
+                            render: (value) => `<span class="status-badge status-${value}">${value}</span>`
+                        },
+                        { 
+                            key: 'customer_id', 
+                            label: 'Customer', 
+                            sortable: true,
+                            render: (value) => value ? `Customer #${value}` : 'N/A'
+                        },
+                        { 
+                            key: 'is_active', 
+                            label: 'Status', 
+                            sortable: true, 
+                            filterable: true,
+                            type: 'badge',
+                            render: (value) => value ? 'Active' : 'Inactive'
+                        },
+                        { 
+                            key: 'last_login', 
+                            label: 'Last Login', 
+                            sortable: true,
+                            type: 'date',
+                            render: (value) => value ? new Date(value).toLocaleDateString() : 'Never'
+                        },
+                        {
+                            key: 'actions',
+                            label: 'Actions',
+                            sortable: false,
+                            width: '150px',
+                            align: 'center',
+                            render: (value, row) => {
+                                const canEdit = window.userRole === 'admin';
+                                if (!canEdit) return '-';
+                                return `
+                                    <button class="btn btn-secondary" onclick="editUser(${row.id})" style="padding: 4px 8px; font-size: 12px;">Edit</button>
+                                    <button class="btn btn-danger" onclick="deleteUser(${row.id})" style="padding: 4px 8px; font-size: 12px;">Delete</button>
+                                `;
+                            }
+                        }
+                    ],
+                    pagination: { enabled: true, pageSize: 25, pageSizeOptions: [10, 25, 50, 100] },
+                    sorting: { enabled: true },
+                    filtering: { enabled: true, global: true },
+                    export: { enabled: true, formats: ['csv', 'excel', 'print'] },
+                    showSearch: true,
+                    showColumnToggle: true,
+                    showExport: true
+                });
+                
+                window.usersTable = table;
+            } catch (error) {
+                console.error('Error initializing users table:', error);
+                if (typeof showAlert === 'function') {
+                    showAlert('Error loading users: ' + error.message, 'error');
+                }
+            }
+        }
+        
+        function refreshUsersDataTable() {
+            if (window.usersTable) {
+                window.usersTable.refresh();
+            } else {
+                initUsersDataTable();
+            }
+        }
+        
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            initUsersDataTable();
+        });
     </script>
 </body>
 </html>

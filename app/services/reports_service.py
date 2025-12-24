@@ -41,6 +41,8 @@ def calculate_mrr(db: Session, date: Optional[datetime] = None) -> Dict:
             monthly_amount = amount
         elif billing_cycle == 'quarterly':
             monthly_amount = amount / 3
+        elif billing_cycle == 'semi-annual' or billing_cycle == '6-monthly':
+            monthly_amount = amount / 6
         elif billing_cycle == 'yearly':
             monthly_amount = amount / 12
         else:

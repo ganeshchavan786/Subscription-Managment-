@@ -6,6 +6,7 @@
     <title>Admin Settings - Subscription SaaS</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/datatable.css">
     <style>
         /* Compact Email Settings */
         #emailTab {
@@ -797,6 +798,155 @@
     <script src="/static/js/app.js"></script>
     <script src="/static/js/auth.js"></script>
     <script src="/static/js/admin.js"></script>
+    <script src="/static/js/datatable.js"></script>
+    <script src="/static/js/console_error_checker.js"></script>
+    <script>
+        // DataTable initialization for Admin page tables
+        // Note: These will be initialized when data is loaded by admin.js functions
+        
+        // Helper to initialize DataTable for logs
+        window.initLogsDataTable = function(data) {
+            if (!data || data.length === 0) return;
+            
+            const container = document.getElementById('logsDataTableContainer');
+            if (!container) {
+                const logsTable = document.querySelector('#logsTableBody').closest('.table-wrapper');
+                if (logsTable) {
+                    const newContainer = document.createElement('div');
+                    newContainer.id = 'logsDataTableContainer';
+                    logsTable.parentNode.insertBefore(newContainer, logsTable);
+                    logsTable.style.display = 'none';
+                } else {
+                    return;
+                }
+            }
+            
+            if (window.logsTable) {
+                window.logsTable.updateData(data);
+                return;
+            }
+            
+            try {
+                window.logsTable = new DataTable('logsDataTableContainer', {
+                    data: data,
+                    columns: [
+                        { key: 'timestamp', label: 'Timestamp', sortable: true, type: 'date' },
+                        { key: 'level', label: 'Level', sortable: true, filterable: true, type: 'badge' },
+                        { key: 'category', label: 'Category', sortable: true, filterable: true },
+                        { key: 'action', label: 'Action', sortable: true, filterable: true },
+                        { key: 'user', label: 'User', sortable: true, filterable: true },
+                        { key: 'ip_address', label: 'IP Address', sortable: true },
+                        { key: 'status', label: 'Status', sortable: true, filterable: true },
+                        { key: 'message', label: 'Message', filterable: true }
+                    ],
+                    pagination: { enabled: true, pageSize: 50, pageSizeOptions: [25, 50, 100, 200] },
+                    sorting: { enabled: true },
+                    filtering: { enabled: true, global: true },
+                    export: { enabled: true, formats: ['csv', 'excel', 'print'] },
+                    showSearch: true,
+                    showColumnToggle: true,
+                    showExport: true
+                });
+            } catch (error) {
+                console.error('Error initializing logs DataTable:', error);
+            }
+        };
+        
+        // Helper to initialize DataTable for audit trail
+        window.initAuditDataTable = function(data) {
+            if (!data || data.length === 0) return;
+            
+            const container = document.getElementById('auditDataTableContainer');
+            if (!container) {
+                const auditTable = document.querySelector('#auditTableBody').closest('.table-wrapper');
+                if (auditTable) {
+                    const newContainer = document.createElement('div');
+                    newContainer.id = 'auditDataTableContainer';
+                    auditTable.parentNode.insertBefore(newContainer, auditTable);
+                    auditTable.style.display = 'none';
+                } else {
+                    return;
+                }
+            }
+            
+            if (window.auditTable) {
+                window.auditTable.updateData(data);
+                return;
+            }
+            
+            try {
+                window.auditTable = new DataTable('auditDataTableContainer', {
+                    data: data,
+                    columns: [
+                        { key: 'timestamp', label: 'Timestamp', sortable: true, type: 'date' },
+                        { key: 'user', label: 'User', sortable: true, filterable: true },
+                        { key: 'action', label: 'Action', sortable: true, filterable: true },
+                        { key: 'resource', label: 'Resource', sortable: true, filterable: true },
+                        { key: 'resource_id', label: 'Resource ID', sortable: true },
+                        { key: 'status', label: 'Status', sortable: true, filterable: true },
+                        { key: 'ip_address', label: 'IP Address', sortable: true },
+                        { key: 'message', label: 'Message', filterable: true },
+                        { key: 'details', label: 'Details', filterable: true }
+                    ],
+                    pagination: { enabled: true, pageSize: 50, pageSizeOptions: [25, 50, 100, 200] },
+                    sorting: { enabled: true },
+                    filtering: { enabled: true, global: true },
+                    export: { enabled: true, formats: ['csv', 'excel', 'print'] },
+                    showSearch: true,
+                    showColumnToggle: true,
+                    showExport: true
+                });
+            } catch (error) {
+                console.error('Error initializing audit DataTable:', error);
+            }
+        };
+        
+        // Helper to initialize DataTable for jobs
+        window.initJobsDataTable = function(data) {
+            if (!data || data.length === 0) return;
+            
+            const container = document.getElementById('jobsDataTableContainer');
+            if (!container) {
+                const jobsTable = document.querySelector('#jobsTableBody').closest('.table-wrapper');
+                if (jobsTable) {
+                    const newContainer = document.createElement('div');
+                    newContainer.id = 'jobsDataTableContainer';
+                    jobsTable.parentNode.insertBefore(newContainer, jobsTable);
+                    jobsTable.style.display = 'none';
+                } else {
+                    return;
+                }
+            }
+            
+            if (window.jobsTable) {
+                window.jobsTable.updateData(data);
+                return;
+            }
+            
+            try {
+                window.jobsTable = new DataTable('jobsDataTableContainer', {
+                    data: data,
+                    columns: [
+                        { key: 'job_id', label: 'Job ID', sortable: true },
+                        { key: 'function', label: 'Function', sortable: true, filterable: true },
+                        { key: 'status', label: 'Status', sortable: true, filterable: true, type: 'badge' },
+                        { key: 'created_at', label: 'Created', sortable: true, type: 'date' },
+                        { key: 'result', label: 'Result', filterable: true },
+                        { key: 'error', label: 'Error', filterable: true }
+                    ],
+                    pagination: { enabled: true, pageSize: 25, pageSizeOptions: [10, 25, 50, 100] },
+                    sorting: { enabled: true },
+                    filtering: { enabled: true, global: true },
+                    export: { enabled: true, formats: ['csv', 'excel', 'print'] },
+                    showSearch: true,
+                    showColumnToggle: true,
+                    showExport: true
+                });
+            } catch (error) {
+                console.error('Error initializing jobs DataTable:', error);
+            }
+        };
+    </script>
     <script>
         // Set user info for JavaScript
         window.isLoggedIn = function() { return true; };

@@ -501,9 +501,18 @@ async function loadUsers() {
         
         if (response.ok) {
             const users = await response.json();
-            const tbody = document.getElementById('usersTableBody');
-            if (!tbody) return;
+            // Check if DataTable is available
+            if (window.usersTable && typeof window.usersTable.refresh === 'function') {
+                window.usersTable.updateData(users);
+                return;
+            }
             
+            // Fallback to old table body method
+            const tbody = document.getElementById('usersTableBody');
+            if (!tbody) {
+                console.warn('usersTableBody not found. DataTable may not be initialized.');
+                return;
+            }
             tbody.innerHTML = '';
             
             users.forEach(user => {

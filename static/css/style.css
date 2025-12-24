@@ -753,3 +753,378 @@ table td {
     }
 }
 
+/* Advanced Customer Form Styles */
+.advanced-modal {
+    max-width: 700px !important;
+    padding: 0 !important;
+}
+
+.advanced-modal .modal-header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 15px 20px;
+    margin: 0;
+    border-radius: 6px 6px 0 0;
+}
+
+.advanced-modal .modal-header h3 {
+    color: white;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 16px;
+}
+
+.advanced-modal .close {
+    color: white;
+    font-size: 28px;
+}
+
+.advanced-modal .close:hover {
+    color: #f0f0f0;
+}
+
+/* Progress Indicator */
+.form-progress {
+    padding: 15px 20px;
+    background: #f8f9fa;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.progress-bar {
+    width: 100%;
+    height: 4px;
+    background: #e0e0e0;
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 10px;
+}
+
+.progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+    width: 25%;
+    transition: width 0.3s ease;
+    border-radius: 2px;
+}
+
+.progress-steps {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #666;
+}
+
+.progress-steps .step {
+    padding: 4px 8px;
+    border-radius: 4px;
+    transition: all 0.3s;
+}
+
+.progress-steps .step.active {
+    background: #667eea;
+    color: white;
+    font-weight: 600;
+}
+
+/* Tab Navigation */
+.form-tabs {
+    display: flex;
+    background: #f8f9fa;
+    border-bottom: 2px solid #e0e0e0;
+    padding: 0 20px;
+    gap: 5px;
+}
+
+.tab-btn {
+    background: transparent;
+    border: none;
+    padding: 12px 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #666;
+    border-bottom: 3px solid transparent;
+    transition: all 0.3s;
+    position: relative;
+    font-weight: 500;
+}
+
+.tab-btn:hover {
+    background: rgba(102, 126, 234, 0.1);
+    color: #667eea;
+}
+
+.tab-btn.active {
+    color: #667eea;
+    border-bottom-color: #667eea;
+    background: white;
+}
+
+.tab-icon {
+    font-size: 16px;
+}
+
+.tab-label {
+    white-space: nowrap;
+}
+
+/* Tab Content */
+.tab-content-wrapper {
+    padding: 20px;
+    min-height: 400px;
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
+.tab-content {
+    display: none;
+    animation: fadeIn 0.3s ease;
+}
+
+.tab-content.active {
+    display: block;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Section Header */
+.section-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #e0e0e0;
+}
+
+.section-header h4 {
+    margin: 0;
+    color: #333;
+    font-size: 15px;
+    font-weight: 600;
+    flex: 1;
+}
+
+.section-icon {
+    font-size: 20px;
+}
+
+.required-badge, .optional-badge {
+    font-size: 10px;
+    padding: 4px 8px;
+    border-radius: 12px;
+    background: #e7f3ff;
+    color: #2196F3;
+    font-weight: 500;
+}
+
+.optional-badge {
+    background: #f0f0f0;
+    color: #666;
+}
+
+/* Form Rows */
+.form-row {
+    margin-bottom: 15px;
+}
+
+.form-row.grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+/* Enhanced Form Groups */
+.advanced-modal .form-group {
+    position: relative;
+}
+
+.advanced-modal .form-group label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+    color: #495057;
+    font-weight: 500;
+    font-size: 12px;
+}
+
+.label-icon {
+    font-size: 14px;
+}
+
+.required {
+    color: #dc3545;
+    font-weight: bold;
+}
+
+.advanced-modal .form-group input,
+.advanced-modal .form-group select,
+.advanced-modal .form-group textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 2px solid #e0e0e0;
+    border-radius: 6px;
+    font-size: 13px;
+    transition: all 0.3s;
+    background: #fff;
+}
+
+.advanced-modal .form-group input:focus,
+.advanced-modal .form-group select:focus,
+.advanced-modal .form-group textarea:focus {
+    outline: none;
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    transform: translateY(-1px);
+}
+
+.advanced-modal .form-group input:valid:not(:placeholder-shown) {
+    border-color: #28a745;
+}
+
+.advanced-modal .form-group input:invalid:not(:placeholder-shown):not(:focus) {
+    border-color: #dc3545;
+}
+
+.field-error {
+    display: block;
+    color: #dc3545;
+    font-size: 11px;
+    margin-top: 4px;
+    min-height: 16px;
+}
+
+.field-hint {
+    display: block;
+    color: #6c757d;
+    font-size: 11px;
+    margin-top: 4px;
+    line-height: 1.4;
+}
+
+/* Checkbox Styling */
+.checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    padding: 10px;
+    border-radius: 6px;
+    transition: background 0.3s;
+}
+
+.checkbox-label:hover {
+    background: #f8f9fa;
+}
+
+.checkbox-label input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    accent-color: #667eea;
+}
+
+.checkbox-text {
+    font-weight: 500;
+    color: #495057;
+}
+
+/* GST Required Indicator */
+.gst-required {
+    color: #dc3545;
+    font-weight: bold;
+    margin-left: 2px;
+}
+
+/* Enhanced Form Actions */
+.advanced-modal .form-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    padding: 15px 20px;
+    background: #f8f9fa;
+    border-top: 1px solid #e0e0e0;
+    border-radius: 0 0 6px 6px;
+}
+
+.advanced-modal .form-actions .btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 18px;
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 6px;
+    transition: all 0.3s;
+}
+
+.btn-info {
+    background: #17a2b8;
+    color: white;
+}
+
+.btn-info:hover {
+    background: #138496;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+}
+
+.advanced-modal .form-actions .btn-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+}
+
+.advanced-modal .form-actions .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
+/* Responsive Design for Advanced Form */
+@media (max-width: 768px) {
+    .advanced-modal {
+        max-width: 95% !important;
+    }
+    
+    .form-tabs {
+        flex-wrap: wrap;
+        padding: 10px;
+    }
+    
+    .tab-btn {
+        flex: 1;
+        min-width: 80px;
+        padding: 10px 8px;
+        font-size: 11px;
+    }
+    
+    .tab-label {
+        display: none;
+    }
+    
+    .form-row.grid-2 {
+        grid-template-columns: 1fr;
+    }
+    
+    .advanced-modal .form-actions {
+        flex-wrap: wrap;
+    }
+    
+    .advanced-modal .form-actions .btn {
+        flex: 1;
+        min-width: 100px;
+    }
+}
+

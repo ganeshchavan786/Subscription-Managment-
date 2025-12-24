@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
+from sqlalchemy import inspect
 from typing import List
-from app.database import get_db
+from app.database import get_db, engine
 from app.models.customer import Customer
 from app.schemas.customer import CustomerCreate, CustomerUpdate, CustomerResponse
 from app.services.log_service import create_log
@@ -26,8 +27,31 @@ def get_customers(
     current_user: User = Depends(require_admin_or_staff)
 ):
     """Get all customers - Requires admin or staff role"""
-    customers = db.query(Customer).offset(skip).limit(limit).all()
-    return customers
+    try:
+        # Verify table schema before querying
+        inspector = inspect(engine)
+        if 'customers' in inspector.get_table_names():
+            columns = [col['name'] for col in inspector.get_columns('customers')]
+            required_cols = ['company_name', 'contact_person', 'city', 'state', 'pincode', 
+                           'customer_type', 'gst_number', 'alternate_email', 'alternate_phone', 'customer_tier']
+            missing = [c for c in required_cols if c not in columns]
+            if missing:
+                logger.error(f"Missing columns in customers table: {missing}")
+                raise HTTPException(
+                    status_code=500, 
+                    detail=f"Database schema mismatch. Missing columns: {', '.join(missing)}. Please run migration script."
+                )
+        
+        customers = db.query(Customer).offset(skip).limit(limit).all()
+        # Pydantic will handle None values through field validators with defaults
+        return customers
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error fetching customers: {str(e)}", exc_info=True)
+        import traceback
+        logger.error(traceback.format_exc())
+        raise HTTPException(status_code=500, detail=f"Error fetching customers: {str(e)}")
 
 @router.get("/{customer_id}", response_model=CustomerResponse)
 def get_customer(

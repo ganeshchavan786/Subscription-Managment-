@@ -75,7 +75,27 @@ async function applyFilters() {
         }
         
         // Update detailed table
+        // Check if DataTable is available
+        if (window.reportsTable && typeof window.reportsTable.updateData === 'function') {
+            window.reportsTable.updateData(data.subscriptions);
+            return;
+        }
+        
+        // Try to initialize DataTable if container exists
+        const dataTableContainer = document.getElementById('reportsDataTable');
+        if (dataTableContainer && typeof DataTable !== 'undefined') {
+            if (typeof initReportsDataTable === 'function') {
+                initReportsDataTable();
+                return;
+            }
+        }
+        
+        // Fallback to old table body method (only if it exists)
         const tbody = document.getElementById('reportsTableBody');
+        if (!tbody) {
+            console.warn('reportsTableBody not found and DataTable not initialized. Data may not display.');
+            return;
+        }
         tbody.innerHTML = '';
         
         if (data.subscriptions.length === 0) {

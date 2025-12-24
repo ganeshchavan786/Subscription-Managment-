@@ -14,6 +14,24 @@ class Product(Base):
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # High Priority Fields
+    product_code = Column(String(50), nullable=True, unique=True, index=True)  # SKU
+    category = Column(String(50), nullable=True)
+    product_type = Column(String(30), nullable=True, default='Subscription')  # Subscription, One-Time, Add-on, Trial, Free
+    trial_period_days = Column(Integer, nullable=True, default=0)
+    setup_fee = Column(Float, nullable=True, default=0.0)
+    currency = Column(String(3), nullable=True, default='INR')
+    tax_rate = Column(Float, nullable=True, default=0.0)  # GST rate percentage
+    min_subscription_period = Column(Integer, nullable=True, default=1)  # months
+    max_subscription_period = Column(Integer, nullable=True)  # months
+    auto_renewal = Column(Boolean, nullable=True, default=True)
+    
+    # User/Seat Management Fields
+    max_users = Column(Integer, nullable=True)  # Maximum users/seats allowed (null = unlimited)
+    pricing_model = Column(String(20), nullable=True, default='fixed')  # fixed, per_user, tiered
+    price_per_user = Column(Float, nullable=True)  # Price per additional user (for per_user model)
+    base_users = Column(Integer, nullable=True, default=1)  # Base number of users included in fixed price
 
     # Relationships
     subscriptions = relationship("Subscription", back_populates="product", cascade="all, delete-orphan")

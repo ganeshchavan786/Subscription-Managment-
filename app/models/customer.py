@@ -14,6 +14,18 @@ class Customer(Base):
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # High Priority Fields
+    company_name = Column(String(100), nullable=True)
+    contact_person = Column(String(100), nullable=True)
+    city = Column(String(50), nullable=True)
+    state = Column(String(50), nullable=True)
+    pincode = Column(String(10), nullable=True)
+    customer_type = Column(String(20), nullable=True, default='Individual')  # B2B, B2C, Individual
+    gst_number = Column(String(15), nullable=True)
+    alternate_email = Column(String(100), nullable=True)
+    alternate_phone = Column(String(20), nullable=True)
+    customer_tier = Column(String(20), nullable=True, default='Standard')  # Premium, Standard, Basic, Enterprise
 
     # Relationships
     subscriptions = relationship("Subscription", back_populates="customer", cascade="all, delete-orphan")

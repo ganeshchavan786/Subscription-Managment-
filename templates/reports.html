@@ -6,6 +6,7 @@
     <title>Reports - Subscription SaaS</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/datatable.css">
     <style>
         .report-filters {
             background: #f8f9fa;
@@ -174,37 +175,113 @@
             
             <!-- Detailed Report Table -->
             <h3 style="margin-top: 30px; font-size: 16px;">Detailed Report</h3>
-            <div class="table-wrapper">
-            <table>
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Customer</th>
-                        <th>Product</th>
-                        <th>Status</th>
-                        <th>Start Date</th>
-                        <th>End Date</th>
-                        <th>Next Billing</th>
-                        <th>Amount</th>
-                    </tr>
-                </thead>
-                <tbody id="reportsTableBody">
-                    <tr>
-                        <td colspan="8" class="loading">Loading report...</td>
-                    </tr>
-                </tbody>
-            </table>
-            </div>
+            <!-- DataTable Container -->
+            <div id="reportsDataTable"></div>
         </main>
     </div>
 
     <script src="/static/js/app.js"></script>
     <script src="/static/js/auth.js"></script>
     <script src="/static/js/reports.js"></script>
+    <script src="/static/js/datatable.js"></script>
+    <script src="/static/js/console_error_checker.js"></script>
     <script>
         // Set user info for JavaScript
         window.isLoggedIn = function() { return true; };
         window.userRole = {% if user_role %}"{{ user_role }}"{% else %}null{% endif %};
+        
+        // Initialize DataTable for Reports
+        async function initReportsDataTable() {
+            try {
+                const headers = window.getAuthHeaders ? window.getAuthHeaders() : {
+                    'Authorization': `Bearer ${window.getToken ? window.getToken() : localStorage.getItem('access_token')}`
+                };
+                
+                // Get filter params from URL or use defaults
+                const urlParams = new URLSearchParams(window.location.search);
+                const status = urlParams.get('status') || '';
+                const productId = urlParams.get('product_id') || '';
+                
+                let url = `${window.API_BASE || '/api'}/subscriptions/reports/summary?`;
+                if (status) url += `status=${status}&`;
+                if (productId) url += `product_id=${productId}&`;
+                
+                const response = await fetch(url, {
+                    headers: headers,
+                    credentials: 'include'
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                
+                const data = await response.json();
+                const subscriptions = data.subscriptions || [];
+                
+                const table = new DataTable('reportsDataTable', {
+                    data: subscriptions,
+                    columns: [
+                        { key: 'id', label: 'ID', sortable: true, width: '80px', align: 'center' },
+                        { 
+                            key: 'customer.name', 
+                            label: 'Customer', 
+                            sortable: true, 
+                            filterable: true,
+                            render: (value, row) => row.customer?.name || 'N/A'
+                        },
+                        { 
+                            key: 'product.name', 
+                            label: 'Product', 
+                            sortable: true, 
+                            filterable: true,
+                            render: (value, row) => row.product?.name || 'N/A'
+                        },
+                        { key: 'status', label: 'Status', sortable: true, filterable: true, type: 'badge', width: '100px' },
+                        { key: 'start_date', label: 'Start Date', sortable: true, type: 'date', width: '120px' },
+                        { key: 'end_date', label: 'End Date', sortable: true, type: 'date', width: '120px' },
+                        { key: 'next_billing_date', label: 'Next Billing', sortable: true, type: 'date', width: '120px' },
+                        { 
+                            key: 'amount', 
+                            label: 'Amount', 
+                            sortable: true, 
+                            type: 'currency', 
+                            align: 'right',
+                            render: (value) => `₹${parseFloat(value || 0).toFixed(2)}`
+                        }
+                    ],
+                    pagination: { enabled: true, pageSize: 25, pageSizeOptions: [10, 25, 50, 100] },
+                    sorting: { enabled: true },
+                    filtering: { enabled: true, global: true },
+                    export: { enabled: true, formats: ['csv', 'excel', 'pdf', 'print'] },
+                    showSearch: true,
+                    showColumnToggle: true,
+                    showExport: true
+                });
+                
+                window.reportsTable = table;
+            } catch (error) {
+                console.error('Error initializing reports table:', error);
+                if (typeof showAlert === 'function') {
+                    showAlert('Error loading report: ' + error.message, 'error');
+                }
+            }
+        }
+        
+        function refreshReportsDataTable() {
+            if (window.reportsTable) {
+                window.reportsTable.refresh();
+            } else {
+                initReportsDataTable();
+            }
+        }
+        
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            // Wait for filters to be applied
+            setTimeout(() => {
+                initReportsDataTable();
+            }, 500);
+        });
     </script>
 </body>
 </html>
